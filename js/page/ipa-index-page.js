@@ -221,12 +221,10 @@ export function initIPAIndexPage(options) {
     detailBox = document.createElement('div');
     detailBox.className = 'output-detail';
     detailBox.innerHTML = `
-      <div class="output-detail-head">
-        <strong class="output-detail-word"></strong>
-        <button type="button" class="output-detail-close" aria-label="Close">&times;</button>
-      </div>
+      <span class="output-detail-word"></span>
       <ul class="output-detail-readings"></ul>
-      <button type="button" class="output-detail-copy">Copy</button>`;
+      <button type="button" class="output-detail-copy">Copy</button>
+      <button type="button" class="output-detail-close" aria-label="Close">&times;</button>`;
     outputEl.insertAdjacentElement('afterend', detailBox);
     detailWordEl = detailBox.querySelector('.output-detail-word');
     detailReadingsEl = detailBox.querySelector('.output-detail-readings');
