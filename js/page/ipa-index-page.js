@@ -4,7 +4,7 @@
  */
 
 import { loadIPADatabase, normalizeIPAData, isElementChecked, setElementValue, setElementValueAnimated, bindDialog } from '../utils.js';
-import { formatPairIPAs, formatAsJSON, formatAsCSV } from '../format-display.js';
+import { formatPairIPAs, formatRubyReading, formatAsJSON, formatAsCSV } from '../format-display.js';
 import { initSpeakButton } from '../tts.js';
 import { getShareModal, parseShareFromUrl, clearShareParams, copyToClipboard } from '../share.js';
 import { isKnownLanguage } from '../agent-lang-config.js';
@@ -131,9 +131,7 @@ export function initIPAIndexPage(options) {
       if (ipa == null) {
         html += `<span class="ruby-item"><span class="ruby-unmatched">${escapeHTML(word)}</span></span>`;
       } else {
-        const displayIPA = formatter
-          ? formatPairIPAs([[word, ipa]], formatter)[0][1]
-          : ipa;
+        const displayIPA = formatRubyReading(ipa, formatter);
         html += `<span class="ruby-item"><ruby>${escapeHTML(word)}<rt>${escapeHTML(displayIPA)}</rt></ruby></span>`;
       }
     }

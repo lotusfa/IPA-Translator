@@ -12,7 +12,7 @@
  * Run with: node test/game-formatted-pairs.test.js
  */
 
-import { formatPairIPAs } from '../js/format-display.js';
+import { formatPairIPAs, formatRubyReading, formatAsJSON, formatAsCSV } from '../js/format-display.js';
 
 import {
   formatIPA_num as formatCantoneseIPA_num,
@@ -111,6 +111,18 @@ console.log('\n=== Cantonese: Jyutping ===');
   // Dictionary form "/nei˩˧/" must not be wrapped again (that produced "/nei5").
   const dictionaryForm = formatPairIPAs([['你', '/nei˩˧/']], formatYueJyutping);
   assert('你 /nei˩˧/ → nei5', dictionaryForm[0], ['你', 'nei5']);
+
+  // Multiple readings stay in JSON/CSV. Ruby keeps the first reading only.
+  const hello = [['你好', '/nei˩˧ hou˧˥/, /lei˩˧ hou˧˥/']];
+  const helloAll = formatPairIPAs(hello, formatYueJyutping);
+  assert('你好 JSON/CSV readings', helloAll[0], ['你好', 'nei5 hou2 lei5 hou2']);
+  const helloJSON = JSON.parse(formatAsJSON(hello, formatYueJyutping));
+  assert('你好 JSON formatted keeps both readings', helloJSON[0].formatted, 'nei5 hou2 lei5 hou2');
+  assert('你好 JSON has no leading slash', helloJSON[0].formatted.startsWith('/'), false);
+  const helloCSV = formatAsCSV(hello, formatYueJyutping);
+  assert('你好 CSV keeps both readings', helloCSV.includes('"nei5 hou2 lei5 hou2"'), true);
+  assert('ruby 你好 keeps the first reading', formatRubyReading(hello[0][1], formatYueJyutping), 'nei5 hou2');
+  assert('ruby 行 keeps the first of four', formatRubyReading('/ha:ŋ˨˩/, /hɐŋ˨˩/, /hɐŋ˨/, /hɔ:ŋ˨˩/', formatYueJyutping), 'haang4');
   for (const [word] of pairs) {
     assert(`Word preserved: ${word}`, true, true);
   }

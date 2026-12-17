@@ -14,15 +14,30 @@ function prepareIPAForFormatter(ipa) {
   return `/${text}/`;
 }
 
-/** Pull the text inside each /.../ pair. Slashes are delimiters, not IPA. */
-function extractFormattedIPA(formatted) {
+/**
+ * Pull the text inside /.../ pairs. Slashes are delimiters, not IPA.
+ * firstOnly keeps the first reading. Dictionary entries list alternatives as
+ * "/reading1/, /reading2/", and a reading may itself contain spaces.
+ */
+function extractFormattedIPA(formatted, firstOnly = false) {
   const parts = [];
   const re = /\/([^/]+)\//g;
   let match;
   while ((match = re.exec(formatted)) !== null) {
     parts.push(match[1]);
+    if (firstOnly) break;
   }
   return parts.length ? parts.join(' ') : formatted;
+}
+
+/**
+ * One ruby annotation: the first pronunciation, without slash delimiters.
+ * "/nei˩˧ hou˧˥/, /lei˩˧ hou˧˥/" → "nei5 hou2" under Jyutping.
+ */
+export function formatRubyReading(ipa, formatter) {
+  if (!ipa) return ipa;
+  const source = formatter ? formatter(prepareIPAForFormatter(ipa)) : String(ipa);
+  return extractFormattedIPA(source, true);
 }
 
 /**
