@@ -4,6 +4,7 @@
  */
 
 import { svgShare, svgCopy, svgTick, svgDownload } from './svg.js';
+import { bindDialog } from './utils.js';
 
 async function readStreamChunks(reader) {
   const chunks = [];
@@ -77,13 +78,23 @@ export function clearShareParams() {
 export async function copyToClipboard(text) {
   try {
     await navigator.clipboard.writeText(text);
+    return true;
   } catch {
     const ta = document.createElement('textarea');
     ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
     document.body.appendChild(ta);
     ta.select();
-    document.execCommand('copy');
+    let ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch {
+      ok = false;
+    }
     document.body.removeChild(ta);
+    return ok;
   }
 }
 
@@ -158,21 +169,26 @@ function buildShareModal() {
   const urlField = overlay.querySelector('.share-url-field');
 
   let currentUrl = '';
+  let releaseFocus = () => {};
 
   const close = () => {
+    if (overlay.style.display === 'none') return;
     overlay.style.display = 'none';
+    releaseFocus();
   };
 
   closeBtn.addEventListener('click', close);
   overlay.addEventListener('click', (e) => {
     if (e.target === overlay) close();
   });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && overlay.style.display !== 'none') close();
-  });
 
   copyBtn.addEventListener('click', async () => {
-    await copyToClipboard(currentUrl);
+    const ok = await copyToClipboard(currentUrl);
+    if (!ok) {
+      copyBtn.setAttribute('aria-label', 'Copy failed');
+      setTimeout(() => copyBtn.setAttribute('aria-label', 'Copy'), 1500);
+      return;
+    }
     copyBtn.innerHTML = svgTick;
     setTimeout(() => { copyBtn.innerHTML = svgCopy; }, 2000);
   });
@@ -181,6 +197,7 @@ function buildShareModal() {
   const isLocalhost = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
 
   const show = async (getShareDataOrOpts) => {
+    const previouslyFocused = document.activeElement;
     // Accept either a function (backward compat for game) or { getShareData, showExport }
     const opts = typeof getShareDataOrOpts === 'function'
       ? { getShareData: getShareDataOrOpts }
@@ -242,42 +259,14 @@ function buildShareModal() {
       actionRow.appendChild(csvBtn);
     }
 
+    releaseFocus();
     overlay.style.display = 'flex';
+    releaseFocus = bindDialog(overlay, {
+      onClose: close,
+      initialFocus: closeBtn,
+      previouslyFocused
+    });
   };
 
   return { overlay, show, close, actionRow };
-}
-
-/**
- * Create a share button element and attach click handler.
- * Opens a modal with share options instead of copying directly.
- * @param {Object} options
- *   @param {Function} options.getShareData - Sync or async. Returns the data object to share (or null to skip).
- *   @param {string} [options.buttonId='share-btn']
- *   @param {string} [options.className='btn-icon']
- *   @param {HTMLElement} [options.parentEl] - Parent element to append to
- * @returns {HTMLElement} The created button
- */
-export function createShareButton(options) {
-  const {
-    getShareData,
-    buttonId = 'share-btn',
-    className = 'btn-icon',
-    parentEl
-  } = options;
-
-  const btn = document.createElement('button');
-  btn.id = buttonId;
-  btn.className = className;
-  btn.setAttribute('aria-label', 'Share');
-  btn.innerHTML = svgShare;
-
-  btn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    getShareModal().show({ getShareData, showExport: true });
-  });
-
-  if (parentEl) parentEl.appendChild(btn);
-
-  return btn;
 }

@@ -3,7 +3,7 @@
  * Users often type "kw" instead of "kʷ" (the proper IPA symbol)
  */
 
-import { formatYueJyutping } from '../js/format/yue.format.js';
+import { formatYueJyutping } from '../../js/format/yue.format.js';
 
 console.log('\n=== Testing User-Friendly IPA Input ===\n');
 
@@ -25,6 +25,7 @@ const testCases = [
   { input: '/kwʰa:˥/', expected: '/kwaa1/', desc: '誇: [kwʰa:˥]' },
 ];
 
+let failed = 0;
 testCases.forEach(test => {
   const actual = formatYueJyutping(test.input);
   const passed = actual === test.expected;
@@ -33,8 +34,11 @@ testCases.forEach(test => {
   console.log(`  Expected: ${test.expected}`);
   console.log(`  Actual:   ${actual}`);
   if (!passed) {
+    failed++;
     console.log('  ISSUE: "kw" notation is not recognized as "kʷ"');
   }
   console.log();
 });
+
+if (failed > 0) process.exit(1);
 

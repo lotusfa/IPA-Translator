@@ -2,24 +2,30 @@
 # IPA Translator - Test Runner
 # Run from project root
 
-set -e
+status=0
 
 run_test() {
     echo "========================================"
     echo "Running: $1"
     echo "----------------------------------------"
-    node "$1" || true
+    if ! node "$1"; then
+        status=1
+    fi
     echo ""
 }
 
 if [ -z "$1" ]; then
     echo "Running all tests..."
     echo ""
-    find test -name "*.test.js" -type f | sort | while read -r f; do run_test "$f"; done
+    while IFS= read -r f; do
+        run_test "$f"
+    done < <(find test -name "*.test.js" -type f | sort)
 elif [ -d "test/$1" ]; then
     echo "Running tests in test/$1/"
     echo ""
-    find "test/$1" -name "*.test.js" -type f | sort | while read -r f; do run_test "$f"; done
+    while IFS= read -r f; do
+        run_test "$f"
+    done < <(find "test/$1" -name "*.test.js" -type f | sort)
 elif [ -f "$1" ]; then
     run_test "$1"
 else
@@ -28,4 +34,10 @@ else
     echo "  zh         - Run test/zh/"
     echo "  yue        - Run test/yue/"
     echo "  file.js    - Run specific test"
+    exit 1
+fi
+
+if [ "$status" -ne 0 ]; then
+    echo "Test run failed"
+    exit 1
 fi

@@ -5,16 +5,16 @@
  * Focus areas (based on bug analysis):
  * 1. Syllabic consonants (ɻ̩ → i after zh/ch/sh/r/z/c/s)
  * 2. ü series (ɥ → ü, not u)
- * 3. y series (y → i, not yu)
+ * 3. y series (IPA j-glide → ya/ye/you, not yu)
  * 4. Tone mapping (˧˥ → 2, ˥˩ → 4, etc.)
- * 5. t/k mapping (t → t, not d; k → k, not g)
+ * 5. t/k mapping (unaspirated t/k → d/g; aspirated tʰ/kʰ → t/k)
  * 6. Proper normalization order (ui → uei internally, but output as ui)
  */
 
 import {
   convertSyllableToPinyin,
   convertIPATextToPinyin
-} from '../../js/zh.format.js';
+} from '../../js/format/zh.format.js';
 
 const results = { passed: 0, failed: 0, tests: [] };
 
@@ -67,7 +67,7 @@ console.log('\n--- 2️⃣ ü Series (ɥ → ü) ---');
 assert('tɕɥ → ju', convertSyllableToPinyin('tɕɥ' + T1), 'ju1');
 assert('tɕʰɥɛn → quan', convertSyllableToPinyin('tɕʰɥɛn' + T2), 'quan2');
 assert('ɕɥe → xue', convertSyllableToPinyin('ɕɥe' + T2), 'xue2');
-assert('ɥan → yuan', convertSyllableToPinyin('ɥan' + T2), 'yuan2');
+assert('ɥœn → yuan', convertSyllableToPinyin('ɥœn' + T2), 'yuan2');
 assert('ɥn → yun', convertSyllableToPinyin('ɥn' + T2), 'yun2');
 assert('ɥo → yuo', convertSyllableToPinyin('ɥo' + T1), 'yuo1');
 
@@ -79,14 +79,15 @@ assert('lɥe → lüe', convertSyllableToPinyin('lɥe' + T4), 'lüe4');
 // 3️⃣ y Series (y → i, NOT yu)
 // ============================================
 console.log('\n--- 3️⃣ y Series (y → i) ---');
-assert('ya → ia', convertSyllableToPinyin('ya' + T1), 'ya1');
-assert('yo → io', convertSyllableToPinyin('yo' + T1), 'yo1');
-assert('ye → ie', convertSyllableToPinyin('ye' + T2), 'ye2');
-assert('you → iou', convertSyllableToPinyin('you' + T1), 'you1');
-assert('yan → ian', convertSyllableToPinyin('yan' + T1), 'yan1');
-assert('yin → in', convertSyllableToPinyin('yin' + T1), 'yin1');
-assert('ying → ing', convertSyllableToPinyin('ying' + T4), 'ying4');
-assert('yong → iong', convertSyllableToPinyin('yong' + T4), 'yong4');
+// IPA glide is j, not the pinyin letter y (y in IPA is the ü vowel).
+assert('ja → ya', convertSyllableToPinyin('ja' + T1), 'ya1');
+assert('jɔ → yo', convertSyllableToPinyin('jɔ' + T1), 'yo1');
+assert('jɛ → ye', convertSyllableToPinyin('jɛ' + T2), 'ye2');
+assert('joʊ → you', convertSyllableToPinyin('joʊ' + T1), 'you1');
+assert('jɛn → yan', convertSyllableToPinyin('jɛn' + T1), 'yan1');
+assert('in → yin', convertSyllableToPinyin('in' + T1), 'yin1');
+assert('iŋ → ying', convertSyllableToPinyin('iŋ' + T4), 'ying4');
+assert('jʊŋ → yong', convertSyllableToPinyin('jʊŋ' + T4), 'yong4');
 
 // ============================================
 // 4️⃣ Tone Mapping (˥˩ → 4, ˧˥ → 2, etc.)
@@ -104,13 +105,13 @@ assert('tʰjɛn˨˩˦ → tian3', convertSyllableToPinyin('tʰjɛn' + T3), 'tian
 assert('tʰjɛn˥˩ → tian4', convertSyllableToPinyin('tʰjɛn' + T4), 'tian4');
 
 // ============================================
-// 5️⃣ t/k Mapping (t → t, k → k, NOT d/g)
+// 5️⃣ t/k Mapping (unaspirated t/k → d/g, aspirated tʰ/kʰ → t/k)
 // ============================================
-console.log('\n--- 5️⃣ t/k Mapping (t → t, k → k) ---');
-assert('toŋ → tong', convertSyllableToPinyin('toŋ' + T1), 'tong1');
+console.log('\n--- 5️⃣ t/k Mapping (t → d, k → g) ---');
+assert('toŋ → dong', convertSyllableToPinyin('toŋ' + T1), 'dong1');
 assert('tʰoŋ → tong2', convertSyllableToPinyin('tʰoŋ' + T2), 'tong2');
-assert('ko → kuo', convertSyllableToPinyin('ko' + T1), 'kuo1');
-assert('kʰo → kuo2', convertSyllableToPinyin('kʰo' + T2), 'kuo2');
+assert('kuo → guo', convertSyllableToPinyin('kuo' + T1), 'guo1');
+assert('kʰuo → kuo2', convertSyllableToPinyin('kʰuo' + T2), 'kuo2');
 assert('hoŋ → hong', convertSyllableToPinyin('hoŋ' + T4), 'hong4');
 
 // ============================================
@@ -123,7 +124,7 @@ assert('lun → lun', convertSyllableToPinyin('lun' + T4), 'lun4');
 assert('liu → liu', convertSyllableToPinyin('liu' + T2), 'liu2');
 
 // Internal forms should normalize correctly
-assert('guei → gui', convertSyllableToPinyin('guei' + T1), 'gui1');
+assert('kuei → gui', convertSyllableToPinyin('kuei' + T1), 'gui1');
 assert('luen → lun', convertSyllableToPinyin('luen' + T4), 'lun4');
 assert('liou → liu', convertSyllableToPinyin('liou' + T2), 'liu2');
 
@@ -174,5 +175,7 @@ assert('wen → uen', convertSyllableToPinyin('wen' + T2), 'wen2');
 console.log('\n========================================');
 console.log('Results: ' + results.passed + ' passed, ' + results.failed + ' failed');
 console.log('========================================\n');
+
+if (results.failed > 0) process.exit(1);
 
 export default results;

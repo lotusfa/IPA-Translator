@@ -4,16 +4,38 @@
  */
 
 /**
+ * Dictionary IPA is often already delimited, e.g. "/nei˩˧/".
+ * Wrapping that again makes "//nei˩˧//", and a lazy /(.+?)/ capture
+ * then keeps a stray leading slash ("/nei5").
+ */
+function prepareIPAForFormatter(ipa) {
+  const text = String(ipa);
+  if (text.includes('/')) return text;
+  return `/${text}/`;
+}
+
+/** Pull the text inside each /.../ pair. Slashes are delimiters, not IPA. */
+function extractFormattedIPA(formatted) {
+  const parts = [];
+  const re = /\/([^/]+)\//g;
+  let match;
+  while ((match = re.exec(formatted)) !== null) {
+    parts.push(match[1]);
+  }
+  return parts.length ? parts.join(' ') : formatted;
+}
+
+/**
  * Apply a formatter function to each pair's IPA value.
- * Wraps raw IPA in /.../, runs through the formatter, extracts formatted content.
+ * Runs the formatter on slash-delimited IPA and returns the inner text.
+ * When there is no formatter, pairs are returned unchanged.
  */
 export function formatPairIPAs(pairs, formatter) {
   if (!formatter) return pairs;
   return pairs.map(([word, ipa]) => {
     if (!ipa) return [word, ipa];
-    const formatted = formatter('/' + ipa + '/');
-    const match = formatted.match(/\/(.+?)\//);
-    return [word, match ? match[1] : formatted];
+    const formatted = formatter(prepareIPAForFormatter(ipa));
+    return [word, extractFormattedIPA(formatted)];
   });
 }
 

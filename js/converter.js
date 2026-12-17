@@ -5,6 +5,8 @@ const LIB = '../lib/opencc';
 
 let _cn2tw = null;
 let _tw2cn = null;
+let _cn2twp = null;
+let _twp2cn = null;
 let _cn2hk = null;
 let _hk2cn = null;
 let _ready = false;
@@ -23,6 +25,9 @@ export async function loadConverters() {
 
   _cn2tw = Cn2T({ from: 'cn', to: 'tw' });
   _tw2cn = T2Cn({ from: 'tw', to: 'cn' });
+  // twp = Taiwan Traditional with phrase conversions (e.g. 软件 → 軟體)
+  _cn2twp = Cn2T({ from: 'cn', to: 'twp' });
+  _twp2cn = T2Cn({ from: 'twp', to: 'cn' });
   _cn2hk = Cn2T({ from: 'cn', to: 'hk' });
   _hk2cn = T2Cn({ from: 'hk', to: 'cn' });
   _ready = true;
@@ -46,9 +51,13 @@ export function convert(text, direction, mode = 'standard') {
 
 function getConverter(direction, mode) {
   if (direction === 's2t') {
-    return mode === 'hongkong' ? _cn2hk : _cn2tw;
+    if (mode === 'hongkong') return _cn2hk;
+    if (mode === 'taiwan') return _cn2twp;
+    return _cn2tw;
   }
-  return mode === 'hongkong' ? _hk2cn : _tw2cn;
+  if (mode === 'hongkong') return _hk2cn;
+  if (mode === 'taiwan') return _twp2cn;
+  return _tw2cn;
 }
 
 /**

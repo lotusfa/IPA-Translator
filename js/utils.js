@@ -54,7 +54,15 @@ export function loadIPADatabase(options) {
 
   xmlhttp.onreadystatechange = function () {
     if (this.readyState == 4 && this.status == 200) {
-      var langData = JSON.parse(this.responseText);
+      let langData;
+      try {
+        langData = JSON.parse(this.responseText);
+      } catch (e) {
+        const errorMsg = "Invalid JSON in IPA database";
+        console.error(errorMsg, e);
+        if (onError) onError(errorMsg);
+        return;
+      }
       const lookup = normalizeIPAData(langData);
       onSuccess(lookup);
     } else if (this.readyState == 4) {
@@ -77,16 +85,6 @@ export function loadIPADatabase(options) {
 // ============================================
 // DOM Utilities
 // ============================================
-
-/**
- * Safely get DOM element value
- * @param {string} elementId - Element ID
- * @returns {string} Element value or empty string
- */
-export function getElementValue(elementId) {
-  const el = document.getElementById(elementId);
-  return el ? el.value : "";
-}
 
 /**
  * Safely set DOM element value
@@ -129,35 +127,65 @@ export function isElementChecked(elementId) {
   return el && el.checked;
 }
 
-// ============================================
-// Event Helpers
-// ============================================
-
 /**
- * Add input handler that triggers translation
- * @param {string} inputId - Input textarea element ID
- * @param {function} handler - Handler function
+ * Keep Tab inside an open dialog and restore focus when it closes.
+ * Returns a release function. Call it from the dialog's close path.
+ * @param {HTMLElement} overlay
+ * @param {object} [options]
+ * @param {function} [options.onClose]
+ * @param {HTMLElement} [options.initialFocus]
+ * @param {HTMLElement} [options.previouslyFocused]
  */
-export function onTextInputChange(inputId, handler) {
-  const input = document.getElementById(inputId);
-  if (input) {
-    input.addEventListener("input", handler);
+export function bindDialog(overlay, options = {}) {
+  const { onClose, initialFocus, previouslyFocused } = options;
+  const returnTo = previouslyFocused || document.activeElement;
+  const dialog = overlay.querySelector('[role="dialog"]') || overlay;
+  let released = false;
 
-    // Select all on focus
-    input.addEventListener("focus", function () {
-      this.select();
-    });
-  }
-}
-
-/**
- * Add change handler to multiple radio/checkbox elements
- * @param {string} selector - CSS selector for elements
- * @param {function} handler - Handler function
- */
-export function onMultipleChange(selector, handler) {
-  const elements = document.querySelectorAll(selector);
-  elements.forEach(el => {
-    el.addEventListener("change", handler);
+  const focusable = () => [...dialog.querySelectorAll(
+    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+  )].filter((el) => {
+    if (el.disabled) return false;
+    const style = window.getComputedStyle(el);
+    return style.display !== 'none' && style.visibility !== 'hidden';
   });
+
+  const onKey = (e) => {
+    if (overlay.style.display === 'none') return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      if (onClose) onClose();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const items = focusable();
+    if (!items.length) {
+      e.preventDefault();
+      return;
+    }
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement;
+    if (e.shiftKey && (active === first || !dialog.contains(active))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && active === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+
+  document.addEventListener('keydown', onKey);
+  const target = initialFocus || focusable()[0];
+  if (target && typeof target.focus === 'function') target.focus();
+
+  return function release() {
+    if (released) return;
+    released = true;
+    document.removeEventListener('keydown', onKey);
+    if (returnTo && typeof returnTo.focus === 'function' && document.contains(returnTo)) {
+      returnTo.focus();
+    }
+  };
 }

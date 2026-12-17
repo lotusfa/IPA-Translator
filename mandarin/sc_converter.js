@@ -1,5 +1,6 @@
 import { initDarkMode, initLocaleSelector, initResponsiveTextareaRows } from '../js/page/page-shared.js';
 import { loadConverters, convert, detectType } from '../js/converter.js';
+import { copyToClipboard } from '../js/share.js';
 import { svgCopy, svgTick } from '../js/svg.js';
 
 // --- Shared UI ---
@@ -23,7 +24,12 @@ if (copyBtn) {
   copyBtn.addEventListener('click', () => {
     const text = outputEl?.value || '';
     if (!text) return;
-    navigator.clipboard.writeText(text).then(() => {
+    copyToClipboard(text).then((ok) => {
+      if (!ok) {
+        copyBtn.setAttribute('aria-label', 'Copy failed');
+        setTimeout(() => copyBtn.setAttribute('aria-label', 'Copy'), 1500);
+        return;
+      }
       copyBtn.innerHTML = svgTick;
       setTimeout(() => { copyBtn.innerHTML = svgCopy; }, 1500);
     });

@@ -5,10 +5,11 @@
  * Designed for browsers AND browser-driven agents / CLI tools.
  */
 
-import { LANGUAGES, resolveDatabasePath } from './agent-lang-config.js';
+import { LANGUAGES, resolveDatabasePath, getValidFormats, getValidVariants } from './agent-lang-config.js';
 import { normalizeIPAData } from './utils.js';
 import { processTextCharBased, processTextLongestMatch, processKhmerText, processKorean } from './ipa.js';
 import { formatAsJSON, formatAsCSV, stripHTML } from './format-display.js';
+import { loadConverters, detectType } from './converter.js';
 
 const app = document.getElementById('app');
 const params = new URLSearchParams(window.location.search);
@@ -31,7 +32,11 @@ if (!hasAnyParam || helpRequested) {
   showError(`Missing required parameter(s): ${missing.join(', ')}. Open agent.html with no params (or ?help=1) for docs.`);
 } else {
   setOutput('Loading...', 'loading');
-  await runTranslation(languageRaw, input, params.get('format'), params.get('variant'), displayFormat);
+  try {
+    await runTranslation(languageRaw, input, params.get('format'), params.get('variant'), displayFormat);
+  } catch (e) {
+    showError(e && e.message ? e.message : 'Translation failed');
+  }
 }
 
 async function runTranslation(langCodeRaw, inputText, formatKey, variantKey, displayFormat) {
@@ -47,20 +52,34 @@ async function runTranslation(langCodeRaw, inputText, formatKey, variantKey, dis
   }
 
   if (formatKey !== null) {
-    if (!lang.formats) {
+    const validFormats = getValidFormats(langCode);
+    if (!validFormats.length) {
       return showError(`Language "${langCode}" does not support output formats.`);
     }
-    if (!(formatKey in lang.formats)) {
-      return showError(`Unknown format "${formatKey}" for ${langCode}. Valid formats: ${Object.keys(lang.formats).join(', ')}`);
+    if (!validFormats.includes(formatKey)) {
+      return showError(`Unknown format "${formatKey}" for ${langCode}. Valid formats: ${validFormats.join(', ')}`);
     }
   }
 
   if (variantKey !== null) {
-    if (!lang.variants) {
+    const validVariants = getValidVariants(langCode);
+    if (!validVariants.length) {
       return showError(`Language "${langCode}" does not have variants.`);
     }
-    if (!(variantKey in lang.variants)) {
-      return showError(`Unknown variant "${variantKey}" for ${langCode}. Valid variants: ${Object.keys(lang.variants).join(', ')}`);
+    if (!validVariants.includes(variantKey)) {
+      return showError(`Unknown variant "${variantKey}" for ${langCode}. Valid variants: ${validVariants.join(', ')}`);
+    }
+  }
+
+  // Mandarin pages auto-select Simplified vs Traditional from the input
+  // when the user has not picked a variant. Match that when ?variant= is omitted.
+  if (langCode === 'mandarin' && variantKey === null && inputText.trim()) {
+    try {
+      await loadConverters();
+      variantKey = detectType(inputText) === 'simplified' ? 'hans' : 'hant';
+    } catch (e) {
+      console.error('Mandarin variant detection failed:', e);
+      variantKey = lang.defaultVariant || 'hant';
     }
   }
 
@@ -89,10 +108,16 @@ async function runTranslation(langCodeRaw, inputText, formatKey, variantKey, dis
 
   const lookupTable = normalizeIPAData(jsonData);
 
+  const phonologyParam = params.get('applyPhonology');
+  const applyPhonology = phonologyParam === null
+    ? !!lang.applyPhonology
+    : phonologyParam === '1' || phonologyParam === 'true';
+
   const procOpts = {
     input: inputText,
     lookupTable,
-    allowWordSearch: lang.allowWordSearch || false,
+    allowWordSearch: !!lang.allowWordSearch,
+    applyPhonology,
   };
   if (lang.maxWordLength) procOpts.maxWordLength = lang.maxWordLength;
 
@@ -187,7 +212,12 @@ function showDocumentation() {
     '  language         (required for translate) Language code (case-insensitive)',
     '  input            (required for translate) Text to translate (URL-encode non-ASCII)',
     '  format           Output format key (Jyutping, Pinyin, etc). Omit for raw IPA.',
-    '  variant          Language variant. Uses default when omitted.',
+    '  variant          Language variant. Uses the page default when omitted.',
+    '                   Mandarin with no variant follows the page: Simplified',
+    '                   input selects hans, otherwise hant.',
+    '                   Vietnamese default is C (Central), same as the page.',
+    '  applyPhonology   Korean only. 1 or true applies phonological rules.',
+    '                   Omit to match the page default (off).',
     '  displayFormat    normal (text+IPA, default), ipa (IPA only), json, csv',
     '                   Note: ruby layout is UI-only; not available here.',
     '',

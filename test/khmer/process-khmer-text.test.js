@@ -118,4 +118,6 @@ console.log('\n========================================');
 console.log('Results: ' + results.passed + ' passed, ' + results.failed + ' failed');
 console.log('========================================\n');
 
+if (results.failed > 0) process.exit(1);
+
 export default results;

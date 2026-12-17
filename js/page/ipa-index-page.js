@@ -3,10 +3,11 @@
  * FOR: index.html pages only (translation UI)
  */
 
-import { loadIPADatabase, normalizeIPAData, isElementChecked, setElementValue, setElementValueAnimated } from '../utils.js';
+import { loadIPADatabase, normalizeIPAData, isElementChecked, setElementValue, setElementValueAnimated, bindDialog } from '../utils.js';
 import { formatPairIPAs, formatAsJSON, formatAsCSV } from '../format-display.js';
 import { initSpeakButton } from '../tts.js';
-import { getShareModal, parseShareFromUrl, clearShareParams } from '../share.js';
+import { getShareModal, parseShareFromUrl, clearShareParams, copyToClipboard } from '../share.js';
+import { isKnownLanguage } from '../agent-lang-config.js';
 import { svgShare, svgGlobe, svgGamepad, svgCopy, svgTick, svgDownArrow, svgLang, svgFullscreen, svgExitFullscreen } from '../svg.js';
 import { initDarkMode, initLanguageButtons, generateLanguageButtons, initResponsiveTextareaRows, initLocaleSelector } from './page-shared.js';
 
@@ -58,6 +59,7 @@ export function initIPAIndexPage(options) {
   let currentFormat = null;
   let debounceTimer = null;
   let dbGeneration = 0;
+  let databaseReady = false;
   let displayFormat = '';
 
   const getVariant = () => {
@@ -129,12 +131,9 @@ export function initIPAIndexPage(options) {
       if (ipa == null) {
         html += `<span class="ruby-item"><span class="ruby-unmatched">${escapeHTML(word)}</span></span>`;
       } else {
-        let displayIPA = ipa;
-        if (formatter) {
-          const formatted = formatter('/' + ipa + '/');
-          const match = formatted.match(/\/(.+?)\//);
-          displayIPA = match ? match[1] : ipa;
-        }
+        const displayIPA = formatter
+          ? formatPairIPAs([[word, ipa]], formatter)[0][1]
+          : ipa;
         html += `<span class="ruby-item"><ruby>${escapeHTML(word)}<rt>${escapeHTML(displayIPA)}</rt></ruby></span>`;
       }
     }
@@ -253,7 +252,7 @@ export function initIPAIndexPage(options) {
   };
 
   const loadDatabase = () => {
-    dbGeneration++;
+    const generation = ++dbGeneration;
     const inputEl = document.getElementById(inputId);
     if (inputEl && inputEl.value) {
       setElementValue(outputId, 'loading....');
@@ -261,10 +260,13 @@ export function initIPAIndexPage(options) {
     loadIPADatabase({
       basePath: getDatabasePath(),
       onSuccess: (lookup) => {
+        if (generation !== dbGeneration) return;
         IPA_DB = lookup;
+        databaseReady = true;
         translate();
       },
       onError: (err) => {
+        if (generation !== dbGeneration) return;
         console.error('Failed to load database:', err);
         setElementValue(outputId, 'Error loading database');
       }
@@ -368,17 +370,28 @@ export function initIPAIndexPage(options) {
       document.body.appendChild(overlay);
 
       const closeBtn = overlay.querySelector('.lang-modal-close');
-      const close = () => { overlay.style.display = 'none'; };
+      let releaseFocus = () => {};
+      const close = () => {
+        if (overlay.style.display === 'none') return;
+        overlay.style.display = 'none';
+        releaseFocus();
+      };
+      const open = () => {
+        const previouslyFocused = document.activeElement;
+        overlay.style.display = 'flex';
+        releaseFocus = bindDialog(overlay, {
+          onClose: close,
+          initialFocus: closeBtn,
+          previouslyFocused
+        });
+      };
 
       closeBtn.addEventListener('click', close);
       overlay.addEventListener('click', (e) => {
         if (e.target === overlay) close();
       });
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && overlay.style.display !== 'none') close();
-      });
 
-      langModal = { overlay, close };
+      langModal = { overlay, close, open };
     }
     return langModal;
   };
@@ -391,7 +404,7 @@ export function initIPAIndexPage(options) {
       wrapperTag: 'div'
     });
     if (applyTranslations) applyTranslations(currentLocale);
-    modal.overlay.style.display = 'flex';
+    modal.open();
   };
 
   // Fullscreen output modal
@@ -410,17 +423,28 @@ export function initIPAIndexPage(options) {
 
       const closeBtn = overlay.querySelector('.fullscreen-close');
       const contentEl = overlay.querySelector('.fullscreen-text');
-      const close = () => { overlay.style.display = 'none'; };
+      let releaseFocus = () => {};
+      const close = () => {
+        if (overlay.style.display === 'none') return;
+        overlay.style.display = 'none';
+        releaseFocus();
+      };
+      const open = () => {
+        const previouslyFocused = document.activeElement;
+        overlay.style.display = 'flex';
+        releaseFocus = bindDialog(overlay, {
+          onClose: close,
+          initialFocus: closeBtn,
+          previouslyFocused
+        });
+      };
 
       closeBtn.addEventListener('click', close);
       overlay.addEventListener('click', (e) => {
         if (e.target === overlay) close();
       });
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && overlay.style.display !== 'none') close();
-      });
 
-      fullscreenModal = { overlay, contentEl, close };
+      fullscreenModal = { overlay, contentEl, close, open };
     }
     return fullscreenModal;
   };
@@ -457,17 +481,24 @@ export function initIPAIndexPage(options) {
         } else {
           textToCopy = document.getElementById(outputId)?.value || '';
         }
-        navigator.clipboard.writeText(textToCopy).then(() => {
+        copyToClipboard(textToCopy).then((ok) => {
+          if (!ok) {
+            copyBtn.setAttribute('aria-label', 'Copy failed');
+            setTimeout(() => copyBtn.setAttribute('aria-label', 'Copy'), 1500);
+            return;
+          }
           copyBtn.innerHTML = svgTick;
           setTimeout(() => { copyBtn.innerHTML = svgCopy; }, 1500);
         });
       });
     }
 
-    formatBtnEl = document.getElementById('display-format-btn');
+      formatBtnEl = document.getElementById('display-format-btn');
     if (formatBtnEl) {
       formatLabels = { '': L.textAndIpa, ruby: L.ruby || 'Ruby', ipa: L.onlyIpa, json: 'JSON', csv: 'CSV' };
       formatBtnEl.innerHTML = `${L.textAndIpa} ${svgDownArrow}`;
+      formatBtnEl.setAttribute('aria-haspopup', 'menu');
+      formatBtnEl.setAttribute('aria-controls', 'display-format-menu');
 
       formatDropdown = {
         el: null,
@@ -475,10 +506,12 @@ export function initIPAIndexPage(options) {
         show() {
           if (!this.el) {
             this.el = document.createElement('div');
+            this.el.id = 'display-format-menu';
             this.el.className = 'format-dropdown';
+            this.el.setAttribute('role', 'menu');
             this.el.style.display = 'none';
             this.el.innerHTML = Object.entries(formatLabels).map(([val, label]) =>
-              `<button class="format-dropdown-menu-item" value="${val}">${label}</button>`
+              `<button type="button" role="menuitem" class="format-dropdown-menu-item" value="${val}">${escapeHTML(label)}</button>`
             ).join('');
             this.el.querySelectorAll('.format-dropdown-menu-item').forEach(item => {
               item.addEventListener('click', () => {
@@ -545,7 +578,7 @@ export function initIPAIndexPage(options) {
         modal.contentEl.classList.remove('fullscreen-ruby');
         modal.contentEl.textContent = output;
       }
-      modal.overlay.style.display = 'flex';
+      modal.open();
     });
 
   }
@@ -713,26 +746,41 @@ export function initIPAIndexPage(options) {
     if (!raw || raw.page !== 'translator') return;
 
     if (raw.lang && raw.lang !== gameLabel) {
-      const params = new URLSearchParams(window.location.search);
-      const b64 = params.get('d');
-      if (b64) window.location.href = `../${raw.lang}/index.html?d=${b64}`;
+      if (isKnownLanguage(raw.lang)) {
+        const params = new URLSearchParams(window.location.search);
+        const b64 = params.get('d');
+        if (b64) {
+          window.location.href = `../${raw.lang}/index.html?d=${b64}`;
+          return;
+        }
+      }
+      clearShareParams();
       return;
     }
 
     clearShareParams();
 
+    let applied = false;
     if (raw.text) {
       const inputEl = document.getElementById(inputId);
-      if (inputEl) inputEl.value = raw.text;
+      if (inputEl) {
+        inputEl.value = raw.text;
+        applied = true;
+      }
     }
 
-    if (raw.format && formatRadioSelector) {
-      const formatRadio = document.querySelector(`${formatRadioSelector}[id="${raw.format}"]`);
+    if (typeof raw.format === 'string' && raw.format && formatRadioSelector) {
+      const formatRadio = document.querySelector(`${formatRadioSelector}[id="${CSS.escape(raw.format)}"]`);
       if (formatRadio) {
         formatRadio.checked = true;
         currentFormat = raw.format;
+        applied = true;
       }
     }
+
+    // The dictionary request may already have finished (empty input) or not
+    // started yet. Translate now when it has; otherwise loadDatabase will.
+    if (applied && databaseReady) translate();
   })();
 
   setupEventListeners();

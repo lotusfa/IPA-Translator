@@ -1,6 +1,6 @@
 // Game type: show IPA, user picks word from 4 options
 
-import { generateOptions, checkVoice, detectLang } from './utils.js';
+import { generateOptions, checkVoice, detectLang, escapeHtml } from './utils.js';
 import { speak } from '../../js/tts.js';
 import { svgVoice, svgPause } from '../../js/svg.js';
 import { t } from '../game-i18n.js';
@@ -13,15 +13,15 @@ export function renderIpaToWord(pair, allPairs, progress) {
 
   return `
     <div class="game-screen active">
-      <button class="game-btn game-back-btn" style="position:static;">${t('game_back')}</button>
+      <button class="game-btn game-back-btn" style="position:static;">${escapeHtml(t('game_back'))}</button>
       <div class="game-progress"><div class="game-progress-bar" style="width:${progress}%"></div></div>
-      <h2>${ipa}</h2>
-      <p>${t('game_select_correct_word')}</p>
+      <h2>${escapeHtml(ipa)}</h2>
+      <p>${escapeHtml(t('game_select_correct_word'))}</p>
       <div class="game-btn-grid">
         ${options.map(opt => `
-          <button data-word="${opt}" class="game-btn game-option-btn">
-            ${opt}
-            <span class="game-option-speak-btn" data-word="${opt}" aria-label="${t('game_speak')}">
+          <button data-word="${escapeHtml(opt)}" class="game-btn game-option-btn">
+            ${escapeHtml(opt)}
+            <span class="game-option-speak-btn" data-word="${escapeHtml(opt)}" aria-label="${escapeHtml(t('game_speak'))}">
               ${svgVoice}
             </span>
           </button>

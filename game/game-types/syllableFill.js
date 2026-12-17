@@ -11,7 +11,7 @@ import { decomposeToJyutping, decomposeToGuangzhou, decomposeToAcademy, decompos
          JYUTPING_INITIALS, GUANGZHOU_INITIALS, ACADEMY_INITIALS, YALE_INITIALS, LIU_INITIALS,
          formatIPA_num as yueFormatIPANum } from '../../js/format/yue.format.js';
 import { decomposeToPinyin, decomposeToZhuyin, MANDARIN_INITIALS, ZHUYIN_INITIALS } from '../../js/format/zh.format.js';
-import { shuffle } from './utils.js';
+import { shuffle, escapeHtml } from './utils.js';
 import { t } from '../game-i18n.js';
 
 export const id = 'syllable-fill';
@@ -157,20 +157,20 @@ export function renderSyllableFill(pair, progress, subState, allPairs, language,
   const blanksHtml = positions.map(pos => {
     const val = formattedFilled[pos];
     const cls = val ? 'game-syllable-blank filled' : 'game-syllable-blank';
-    return `<div class="game-syllable-blank-wrap"><div class="${cls}">${val || '___'}</div><div class="game-syllable-part-label">${t(`game_${pos}`)}</div></div>`;
+    return `<div class="game-syllable-blank-wrap"><div class="${cls}">${escapeHtml(val || '___')}</div><div class="game-syllable-part-label">${escapeHtml(t(`game_${pos}`))}</div></div>`;
   }).join('');
 
   const options = getStepOptions(subState, language, allPairs, format);
 
   return `
     <div class="game-screen active">
-      <button class="game-btn game-back-btn" style="position:static;">${t('game_back')}</button>
+      <button class="game-btn game-back-btn" style="position:static;">${escapeHtml(t('game_back'))}</button>
       <div class="game-progress"><div class="game-progress-bar" style="width:${progress}%"></div></div>
-      <h2 class="game-word-row">${word}</h2>
-      <p class="game-syllable-step-label">${t('game_fill_in_the', { part: t(`game_${partName}`) })}</p>
+      <h2 class="game-word-row">${escapeHtml(word)}</h2>
+      <p class="game-syllable-step-label">${escapeHtml(t('game_fill_in_the', { part: t(`game_${partName}`) }))}</p>
       <div class="game-syllable-blanks">${blanksHtml}</div>
       <div class="game-btn-grid" id="syllable-options">
-        ${options.map(opt => `<button data-value="${opt}" class="game-btn game-option-btn">${opt}</button>`).join('')}
+        ${options.map(opt => `<button data-value="${escapeHtml(opt)}" class="game-btn game-option-btn">${escapeHtml(opt)}</button>`).join('')}
       </div>
     </div>
   `;

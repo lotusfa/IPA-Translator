@@ -10,7 +10,7 @@ import {
   formatYueAcademy,
   formatYueYale,
   formatYueLiu
-} from '../../js/yue.format.js';
+} from '../../js/format/yue.format.js';
 
 // Test results storage
 const results = {
@@ -50,7 +50,7 @@ assert(
 );
 
 // 廣拼（Guangzhou）：數字聲調，guog3 zei3 yem1 biu1 ...（z/c/s 依韻腹變 j/q/x，ê 等特殊元音）
-const expectedGuangzhou = '/guog3 zei3 yem1 biu1 yeo6 giu3 man6 guog3 yem1 biu1 tung1 sêng4 yung6 ying1 men2 sug1 sé2 ei1 pi1 hei6 yü5 yin4 hog6 yed1 tou3 fong1 bin6 biu1 si6 qün4 sei3 gai3 mui5 zung2 yü5 yem1 gé3 biu1 yem1 fu4 hou6/';
+const expectedGuangzhou = '/guog3 zei3 yem1 biu1 yeo6 giu3 man6 guog3 yem1 biu1 tung1 sêng4 yung6 ying1 men2 sug1 sé2 ei1 pi1 hei6 yü5 yin4 hog6 yed1 tou3 fong1 bin6 biu1 xi6 qün4 sei3 gai3 mui5 zung2 yü5 yem1 gé3 biu1 yem1 fu4 hou6/';
 assert(
   formatYueGuangzhou(ipaString),
   expectedGuangzhou,
@@ -65,16 +65,16 @@ assert(
   'formatYueAcademy: 完整原文 IPA → 教院（跟 table 轉換）'
 );
 
-// 耶魯（Yale）：使用表中主要方式（聲調符號 + yang 調加 h），數字為備註；這裡預設符號版（跟 table 轉換）
-const expectedYale = '/gwok jau6 giu3 maan6 gwok jam1 biu1 tung1 sèung4 jung6 ying1 man2 suk1 se2 ai1 pi1 hai6 jyū5 jin4 hok6 yat1 tou3 fong1 bin6 biu1 si6 chyūn4 sai3 gaai3 mui5 jung2 jyū5 jam1 ge3 biu1 jam1 fu4 hou6/'; // 符號版（主元音加 ¯/´/` + h）；實際函數可依 config 切換數字版
+// 耶魯（Yale）：formatYueYale emits numbered tones from the scheme map.
+const expectedYale = '/gwok3 jai3 yam1 biu1 yau6 giu3 maan6 gwok3 yam1 biu1 tung1 seung4 yung6 ying1 man2 suk1 se2 ai1 pi1 hai6 yu5 yin4 hok6 yat1 tou3 fong1 bin6 biu1 si6 chyun4 sai3 gaai3 mui5 jung2 yu5 yam1 ge3 biu1 yam1 fu4 hou6/';
 assert(
   formatYueYale(ipaString),
   expectedYale,
-  'formatYueYale: 完整原文 IPA → 耶魯（跟 table 轉換，使用符號版）'
+  'formatYueYale: 完整原文 IPA → 耶魯（數字聲調）'
 );
 
 // 劉錫祥（Liu）：數字聲調，oh/oo/euh/ue 等特殊韻母
-const expectedLiu = '/gwok3 jai3 yam1 biu1 yau6 giu3 maan6 gwok3 yam1 biu1 tung1 seung4 yung6 ying1 man2 suk1 se2 ai1 pi1 hai6 jue5 yin4 hok6 yat1 tou3 fong1 bin6 biu1 si6 chuen4 sai3 gaai3 mui5 jung2 jue5 yam1 ge3 biu1 yam1 foo4 hou6/';
+const expectedLiu = '/gwok3 jai3 yam1 biu1 yau6 giu3 maan6 gwok3 yam1 biu1 tung1 seung4 yung6 ying1 man2 suk1 se2 ai1 pi1 hai6 yue5 yin4 hok6 yat1 to3 fong1 bin6 biu1 si6 chuen4 sai3 gaai3 mooi5 jung2 yue5 yam1 ge3 biu1 yam1 foo4 ho6/';
 assert(
   formatYueLiu(ipaString),
   expectedLiu,
@@ -90,4 +90,6 @@ console.log(`Test Results: ${results.passed} passed, ${results.failed} failed`);
 console.log('========================================\n');
 
 // Export for use with test runners
+if (results.failed > 0) process.exit(1);
+
 export default results;
