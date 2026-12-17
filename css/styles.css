@@ -301,9 +301,72 @@ textarea {
   line-height: 1.8;
 }
 
-textarea[disabled] {
+textarea[disabled],
+textarea[readonly] {
   background: var(--color-bg-secondary);
+}
+
+textarea[disabled] {
   cursor: default;
+}
+
+textarea[readonly] {
+  cursor: text;
+}
+
+.output-detail {
+  display: none;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-input-border);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.output-detail.is-open {
+  display: block;
+}
+
+.output-detail-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.output-detail-word {
+  font-size: var(--font-lg);
+}
+
+.output-detail-close {
+  background: none;
+  border: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+  padding: 0 4px;
+}
+
+.output-detail-readings {
+  margin: 8px 0;
+  padding-left: 1.2em;
+}
+
+.output-detail-readings li {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.output-detail-copy {
+  background: var(--color-btn-bg);
+  border: 1px solid var(--color-btn-border);
+  color: var(--color-text);
+  cursor: pointer;
+  padding: 4px 10px;
+}
+
+.output-detail-copy:hover {
+  background: var(--color-btn-hover);
 }
 
 .form-group {

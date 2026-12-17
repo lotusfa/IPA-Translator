@@ -30,6 +30,24 @@ function extractFormattedIPA(formatted, firstOnly = false) {
   return parts.length ? parts.join(' ') : formatted;
 }
 
+/** IPA as it appears in the output, including slash delimiters. */
+export function formatDisplayedIPA(ipa, formatter) {
+  if (!ipa) return '';
+  const prepared = prepareIPAForFormatter(ipa);
+  return formatter ? formatter(prepared) : prepared;
+}
+
+/** Every pronunciation in a dictionary value, without slash delimiters. */
+export function listReadings(ipa, formatter) {
+  if (!ipa) return [];
+  const parts = [];
+  const re = /\/([^/]+)\//g;
+  const source = formatDisplayedIPA(ipa, formatter);
+  let match;
+  while ((match = re.exec(source)) !== null) parts.push(match[1]);
+  return parts.length ? parts : [String(ipa)];
+}
+
 /**
  * One ruby annotation: the first pronunciation, without slash delimiters.
  * "/nei˩˧ hou˧˥/, /lei˩˧ hou˧˥/" → "nei5 hou2" under Jyutping.

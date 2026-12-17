@@ -5,6 +5,7 @@
 
 import { loadIPADatabase, normalizeIPAData, isElementChecked, setElementValue, setElementValueAnimated, bindDialog } from '../utils.js';
 import { formatPairIPAs, formatRubyReading, formatAsJSON, formatAsCSV } from '../format-display.js';
+import { locateOutputWords, wordAtRange } from '../output-detail.js';
 import { initSpeakButton } from '../tts.js';
 import { getShareModal, parseShareFromUrl, clearShareParams, copyToClipboard } from '../share.js';
 import { isKnownLanguage } from '../agent-lang-config.js';
@@ -61,6 +62,7 @@ export function initIPAIndexPage(options) {
   let dbGeneration = 0;
   let databaseReady = false;
   let displayFormat = '';
+  let detailSpans = [];
 
   const getVariant = () => {
     if (!variantRadioSelector) return null;
@@ -159,6 +161,92 @@ export function initIPAIndexPage(options) {
     return { pairs, formattedPairs: formatPairIPAs(pairs, formatter) };
   }
 
+  let detailBox = null;
+  let detailWordEl = null;
+  let detailReadingsEl = null;
+  let detailCopyBtn = null;
+
+  function detailMode() {
+    if (displayFormat === 'json') return 'json';
+    if (displayFormat === 'csv') return 'csv';
+    if (displayFormat === 'ipa') return 'ipa';
+    return 'text';
+  }
+
+  function hideOutputDetail() {
+    if (detailBox) detailBox.classList.remove('is-open');
+  }
+
+  function refreshOutputDetail(text) {
+    hideOutputDetail();
+    if (!text || displayFormat === 'ruby') {
+      detailSpans = [];
+      return;
+    }
+    const { pairs } = buildPairsData();
+    detailSpans = locateOutputWords(text, pairs, getFormatter(), detailMode());
+  }
+
+  function showOutputDetail(hit) {
+    if (!detailBox) return;
+    detailWordEl.textContent = hit.word;
+    detailReadingsEl.replaceChildren();
+    for (const reading of hit.readings) {
+      const li = document.createElement('li');
+      li.textContent = reading;
+      detailReadingsEl.appendChild(li);
+    }
+    detailCopyBtn.textContent = 'Copy';
+    detailBox.classList.add('is-open');
+  }
+
+  function showDetailForSelection() {
+    const outputEl = document.getElementById(outputId);
+    if (!outputEl || outputEl.style.display === 'none') return;
+    const hit = wordAtRange(detailSpans, outputEl.selectionStart, outputEl.selectionEnd);
+    if (!hit) {
+      hideOutputDetail();
+      return;
+    }
+    showOutputDetail(hit);
+  }
+
+  function initOutputDetail() {
+    const outputEl = document.getElementById(outputId);
+    if (!outputEl || outputEl.dataset.detailReady) return;
+    outputEl.disabled = false;
+    outputEl.readOnly = true;
+    outputEl.dataset.detailReady = '1';
+
+    detailBox = document.createElement('div');
+    detailBox.className = 'output-detail';
+    detailBox.innerHTML = `
+      <div class="output-detail-head">
+        <strong class="output-detail-word"></strong>
+        <button type="button" class="output-detail-close" aria-label="Close">&times;</button>
+      </div>
+      <ul class="output-detail-readings"></ul>
+      <button type="button" class="output-detail-copy">Copy</button>`;
+    outputEl.insertAdjacentElement('afterend', detailBox);
+    detailWordEl = detailBox.querySelector('.output-detail-word');
+    detailReadingsEl = detailBox.querySelector('.output-detail-readings');
+    detailCopyBtn = detailBox.querySelector('.output-detail-copy');
+
+    detailBox.querySelector('.output-detail-close').addEventListener('click', hideOutputDetail);
+    detailCopyBtn.addEventListener('click', () => {
+      const word = detailWordEl.textContent || '';
+      if (!word) return;
+      copyToClipboard(word).then((ok) => {
+        detailCopyBtn.textContent = ok ? 'Copied' : 'Copy failed';
+        setTimeout(() => { detailCopyBtn.textContent = 'Copy'; }, 1500);
+      });
+    });
+
+    const onSelect = () => showDetailForSelection();
+    outputEl.addEventListener('click', onSelect);
+    outputEl.addEventListener('keyup', onSelect);
+  }
+
   const translate = () => {
     const inputEl = document.getElementById(inputId);
     const outputEl = document.getElementById(outputId);
@@ -170,6 +258,7 @@ export function initIPAIndexPage(options) {
       setOutputMode('textarea');
       const rubyEl = document.getElementById(getRubyOutputId());
       if (rubyEl) rubyEl.innerHTML = '';
+      refreshOutputDetail('');
       return;
     }
     if (input.length > 10000) {
@@ -197,12 +286,17 @@ export function initIPAIndexPage(options) {
       });
       if (formatter) ipaResult = formatter(ipaResult);
       setElementValueAnimated(outputId, ipaResult);
+      refreshOutputDetail(ipaResult);
     } else if (displayFormat === 'json') {
       const { pairs } = buildPairsData();
-      setElementValueAnimated(outputId, formatAsJSON(pairs, formatter));
+      const jsonText = formatAsJSON(pairs, formatter);
+      setElementValueAnimated(outputId, jsonText);
+      refreshOutputDetail(jsonText);
     } else if (displayFormat === 'csv') {
       const { pairs } = buildPairsData();
-      setElementValueAnimated(outputId, formatAsCSV(pairs, formatter));
+      const csvText = formatAsCSV(pairs, formatter);
+      setElementValueAnimated(outputId, csvText);
+      refreshOutputDetail(csvText);
     } else if (displayFormat === 'ruby') {
       const { pairs } = process({
         input,
@@ -220,6 +314,7 @@ export function initIPAIndexPage(options) {
       if (rubyEl) {
         rubyEl.innerHTML = generateRubyHTML(pairs, formatter);
       }
+      refreshOutputDetail('');
     } else {
       let result = process({
         input,
@@ -232,6 +327,7 @@ export function initIPAIndexPage(options) {
       });
       if (formatter) result = formatter(result);
       setElementValueAnimated(outputId, result);
+      refreshOutputDetail(result);
     }
 
     if (enableShareButton) {
@@ -465,6 +561,8 @@ export function initIPAIndexPage(options) {
       getLanguage: getLanguage || (ttsLanguage ? () => ttsLanguage : () => null)
     });
   }
+
+  initOutputDetail();
 
   // Output controls — copy button and display format dropdown
   const outputControls = document.getElementById('output-controls');
