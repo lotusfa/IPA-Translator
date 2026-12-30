@@ -62,3 +62,4 @@ export const svgGamepad = `<svg class="icon" viewBox="0 0 512 512" fill="current
   <path d="M319.054,216.633c-11.349,0-20.538,9.189-20.538,20.53c0,11.349,9.189,20.529,20.538,20.529
    c11.341,0,20.539-9.18,20.539-20.529C339.592,225.822,330.394,216.633,319.054,216.633z"/>
 </svg>`;
+export const svgInfo = '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="11"/><path d="M9.8 12.2c.8-.7 1.8-1.7 2.8-1.7.8 0 .4 1.2.2 2.2l-1.7 4.5c-.3.9.1 1 .8.5.6-.4 1.2-1 1.6-1.5" stroke-width="1.7"/><circle cx="13.4" cy="7.1" r="1.1" fill="currentColor" stroke="none"/></svg>';

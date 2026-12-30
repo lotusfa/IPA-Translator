@@ -23,11 +23,14 @@
     <div class="row">
       <div class="col">
         <div class="form-group">
+          <div class="label-with-controls">
           <label>
             <span data-i18n="label_text">文字</span> •
             <button id="lang-selector-btn" class="btn-icon" aria-label="Select language">粵語 (yue) ▾</button>
             <button id="speak-btn" class="btn-icon" aria-label="朗讀文字"></button>
           </label>
+          <a id="direction-switch" class="btn-icon" href="./ipa_to_word.html" title="轉去：音標 → 文字" aria-label="切換到音標轉文字" style="margin-left: auto;"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8h8"/><path d="M16.5 4.5 20.5 8l-4 3.5"/><path d="M12 16H4"/><path d="M7.5 12.5 3.5 16l4 3.5"/></svg></a>
+          </div>
           <textarea id="cWords_tBox" rows="10">歡迎！國際音標（IPA）係一套用嚟準確記錄人類所有語言發音嘅通用系統。你可以用呢個工具，將日常用語——例如「唔該」或者「今日天氣好好」——即刻轉換成精確嘅音標。喺呢度打句句子試吓啦！</textarea>
         </div>
       </div>

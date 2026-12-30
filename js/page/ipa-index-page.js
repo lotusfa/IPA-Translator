@@ -46,6 +46,7 @@ export function initIPAIndexPage(options) {
     locale = null,
     defaultLocale = null,
     onVariantAutoDetect = null,
+    ipaToWord = null,
   } = options;
 
   const defaultFormatLabels = { textAndIpa: '(Text /ipa/)', onlyIpa: 'Only /ipa/' };
@@ -255,14 +256,28 @@ export function initIPAIndexPage(options) {
   const loadDatabase = () => {
     dbGeneration++;
     const inputEl = document.getElementById(inputId);
-    if (inputEl && inputEl.value) {
+    if (inputEl && inputEl.value && !ipaToWord) {
       setElementValue(outputId, 'loading....');
     }
     loadIPADatabase({
       basePath: getDatabasePath(),
       onSuccess: (lookup) => {
         IPA_DB = lookup;
-        translate();
+        if (ipaToWord) {
+          if (footerToolsContainerId) {
+            const container = document.getElementById(footerToolsContainerId);
+            if (container) {
+              container.querySelectorAll('[data-visible="after-translate"]').forEach(el => {
+                el.style.display = 'flex';
+              });
+            }
+          }
+          const shareBtn = document.getElementById('share-btn');
+          if (shareBtn && enableShareButton) shareBtn.style.display = 'inline-flex';
+          ipaToWord.onReady(lookup);
+        } else {
+          translate();
+        }
       },
       onError: (err) => {
         console.error('Failed to load database:', err);
@@ -281,6 +296,10 @@ export function initIPAIndexPage(options) {
     if (inputEl) {
       inputEl.addEventListener('input', () => {
         if (onVariantAutoDetect) onVariantAutoDetect();
+        if (ipaToWord) {
+          ipaToWord.onInput();
+          return;
+        }
         debouncedTranslate();
       });
       inputEl.addEventListener('focus', function () { this.select(); });
@@ -296,6 +315,10 @@ export function initIPAIndexPage(options) {
       document.querySelectorAll(formatRadioSelector).forEach(el => {
         el.addEventListener('change', () => {
           currentFormat = getFormat();
+          if (ipaToWord) {
+            ipaToWord.onInput();
+            return;
+          }
           translate();
         });
       });
@@ -485,7 +508,7 @@ export function initIPAIndexPage(options) {
                 displayFormat = item.value;
                 formatBtnEl.innerHTML = `${formatLabels[item.value]} ${svgDownArrow}`;
                 formatDropdown.hide();
-                translate();
+                if (!ipaToWord) translate();
               });
             });
             outputControls.appendChild(this.el);

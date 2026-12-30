@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>粵語國際音標轉文字 (Cantonese IPA to Word)</title>
+    <meta name="description" content="Add IPA to cantonese.（廣東話文章↔國際音標）轉換器">
+    <link rel="icon" href="../favicon.svg" />
+    <link rel="stylesheet" href="../css/styles.css" />
+  </head>
+  <body>
+    <div class="header">
+      <div class="titles">
+        <h1>粵語國際音標翻譯器</h1>
+        <h2>Cantonese IPA Translator</h2>
+      </div>
+      <button id="dark-mode-toggle" class="btn-theme" aria-label="Toggle dark mode">
+        <span class="icon"></span>
+      </button>
+    </div>
+    <hr />
+
+    <div class="row">
+      <div class="col">
+        <div class="form-group">
+          <div class="label-with-controls">
+          <label>
+            <span data-i18n="label_ipa">標音 (IPA)</span> •
+            <button id="lang-selector-btn" class="btn-icon" aria-label="Select language">粵語 (yue) ▾</button>
+            <button id="speak-btn" class="btn-icon" aria-label="朗讀文字"></button>
+          </label>
+          <a id="direction-switch" class="btn-icon" href="./index.html" title="轉去：文字 → 音標" aria-label="切換到文字轉音標" style="margin-left: auto;"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8h8"/><path d="M16.5 4.5 20.5 8l-4 3.5"/><path d="M12 16H4"/><path d="M7.5 12.5 3.5 16l4 3.5"/></svg></a>
+          </div>
+          <div class="ipa-to-word-box">
+            <textarea id="cWords_tBox" rows="1" placeholder="輸入或者貼上國際音標或拼音，例如 gwaan1 或者 /kwa:n˥/"></textarea>
+            <div class="output-detail is-open" id="candidate-panel" aria-live="polite">
+              <span class="output-detail-word">候選字</span>
+              <ul class="output-detail-readings" id="candidate-list"></ul>
+              <span id="candidate-note"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="form-group">
+          <div class="label-with-controls">
+            <label data-i18n="label_text">文字</label>
+            <div class="output-controls" id="output-controls">
+            <button id="copy-output-btn" class="btn-icon" aria-label="Copy">📋</button>
+            <span class="output-sep">•</span>
+            <button id="display-format-btn" class="btn-icon format-toggle-btn">(文字 /ipa/) ▾</button>
+          </div>
+          </div>
+          <textarea id="IPA_tBox" rows="10" style="background: var(--color-bg-secondary);"></textarea>
+          <div id="IPA_ruby" class="ruby-output" style="display:none;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="col-md-6">
+        <div class="form-check-inline" style="align-items: baseline; margin-bottom: 5px;">
+          <span style="font-weight: 500; margin-right: 5px;">輸入可能格式：</span>
+          <input type="checkbox" name="format" id="IPA_org" checked />
+          <label for="IPA_org">IPA</label>
+        </div>
+        <div class="form-check-inline">
+          <input type="checkbox" name="format" id="IPA_num" checked />
+          <label for="IPA_num">IPA - 數字</label>
+        </div>
+        <div class="form-check-inline">
+          <input type="checkbox" name="format" id="Jyutping" checked />
+          <label for="Jyutping">粵拼</label>
+        </div>
+        <div class="form-check-inline">
+          <input type="checkbox" name="format" id="Guangzhou" checked />
+          <label for="Guangzhou">廣拼</label>
+        </div>
+        <div class="form-check-inline">
+          <input type="checkbox" name="format" id="Academy" checked />
+          <label for="Academy">教院</label>
+        </div>
+        <div class="form-check-inline">
+          <input type="checkbox" name="format" id="Yale" checked />
+          <label for="Yale">耶魯</label>
+        </div>
+        <div class="form-check-inline">
+          <input type="checkbox" name="format" id="Liu" checked />
+          <label for="Liu">劉錫祥</label>
+        </div>
+        <div class="form-check-inline" style="display: flex;">
+          <input type="checkbox" id="number_select" checked />
+          <label for="number_select">用數字選擇</label>
+        </div>
+      </div>
+      <div class="col-md-6"></div>
+    </div>
+
+    <div class="tools-row" id="footer-tools"></div>
+
+    <footer class="footer">
+      <div class="footer-grid">
+        <div class="footer-col">
+          <h4 data-i18n="footer_description">Description</h4>
+          <p>此開源項目爲中文字標注粵語萬國音標。透過 IPA 資料庫獲取標音數據，並使用 粵拼轉換表 將 IPA 轉換爲不同粵語拼音格式</p>
+          <p>This open-source project adds Cantonese IPA to Chinese text. It gets IPA data from the IPA database and uses Jyutping conversion table to convert IPA to various Cantonese romanization formats.</p>
+        </div>
+
+        <div class="footer-col">
+          <h4 data-i18n="footer_links">Useful Links</h4>
+          <ul>
+            <li><a href="../mandarin/sc_converter.html">繁簡轉換器</a></li>
+            <li><a href="https://zh.wikipedia.org/wiki/%E5%9C%8B%E9%9A%9B%E9%9F%B3%E6%A8%99">國際音標 (Wikipedia)</a></li>
+            <li><a href="http://humanum.arts.cuhk.edu.hk/Lexis/lexi-can/">粵語審音配詞字庫 (CUHK)</a></li>
+            <li><a href="https://open-dict-data.github.io/ipa-lookup/yue/">粵語國際音標查詢</a></li>
+            <li><a href="https://jyutping.org/blog/table/">粵拼轉換表 (Jyutping.org)</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <div class="footer-bottom-inner">
+          <select id="locale-select" class="locale-select-btn"></select>
+          <p>
+          <a href="../index.html" data-i18n="i18n_home">Home</a>
+          &nbsp;|&nbsp;
+          <a href="https://github.com/lotusfa/IPA-Translator" data-i18n="i18n_github">GitHub</a>
+          &nbsp;|&nbsp;
+          <a href="https://me.lotusfa.com/lotusfa-v3/supportme.html" target="_blank" rel="noopener" data-i18n="i18n_support">☕ Support me</a>
+          &nbsp;|&nbsp;
+          Copyright © <a href="https://lotusfa.com/">LotusFa</a>
+        </p>
+        </div>
+      </div>
+    </footer>
+
+    <script type="module" src="./ipa_to_word.js"></script>
+  </body>
+</html>

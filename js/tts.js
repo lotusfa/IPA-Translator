@@ -165,6 +165,58 @@ export function initSpeakButton({ buttonId = 'speak-btn', inputId = 'cWords_tBox
   });
 }
 
+/** Same voice check and speech path as the input speak button, for one detail-row word. */
+export function initDetailSpeakButton(btn, { getText, getLanguage = null, language = 'en-US' } = {}) {
+  if (!btn || !getText) return;
+
+  btn.innerHTML = svgVoice;
+  const pathEl = btn.querySelector('path');
+  let isPlaying = false;
+
+  const setIcon = (showPause) => {
+    pathEl.setAttribute('d', showPause ? pathPause : pathVoice);
+  };
+
+  const updateVisibility = async () => {
+    const currentLang = getLanguage ? getLanguage() : language;
+    let voice = await selectBestVoice(currentLang);
+    // Master matches zh-HK exactly. The installed Cantonese voice is yue-HK.
+    if (!voice && currentLang && currentLang.toLowerCase() === 'zh-hk') {
+      voice = await selectBestVoice('yue-HK');
+    }
+    btn.style.display = voice ? 'inline-flex' : 'none';
+  };
+
+  updateVisibility();
+  if (window.speechSynthesis.onvoiceschanged !== undefined) {
+    window.speechSynthesis.addEventListener('voiceschanged', updateVisibility);
+  }
+
+  btn.addEventListener('click', () => {
+    if (isPlaying) {
+      window.speechSynthesis.cancel();
+      isPlaying = false;
+      setIcon(false);
+      return;
+    }
+
+    const text = (getText() || '').trim();
+    if (!text) return;
+
+    const currentLang = getLanguage ? getLanguage() : language;
+    isPlaying = true;
+    setIcon(true);
+
+    speak(text, currentLang, {
+      onEnd: () => {
+        isPlaying = false;
+        setIcon(false);
+      }
+    });
+  });
+}
+
+
 /**
  * Global flag for voice support (for ipa_list pages)
  * Set by preloadVoiceSupport, checked by createSpeakButton
