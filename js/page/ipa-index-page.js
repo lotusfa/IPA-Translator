@@ -3,11 +3,14 @@
  * FOR: index.html pages only (translation UI)
  */
 
-import { loadIPADatabase, normalizeIPAData, isElementChecked, setElementValue, setElementValueAnimated } from '../utils.js';
-import { formatPairIPAs, formatAsJSON, formatAsCSV } from '../format-display.js';
-import { initSpeakButton } from '../tts.js';
-import { getShareModal, parseShareFromUrl, clearShareParams } from '../share.js';
+import { loadIPADatabase, normalizeIPAData, isElementChecked, setElementValue, setElementValueAnimated, bindDialog } from '../utils.js';
+import { formatPairIPAs, formatRubyReading, formatAsJSON, formatAsCSV } from '../format-display.js';
+import { locateOutputWords, rubyDetailHits, wordAtRange } from '../output-detail.js';
+import { initDetailSpeakButton, initSpeakButton } from '../tts.js';
+import { getShareModal, parseShareFromUrl, clearShareParams, copyToClipboard } from '../share.js';
+import { isKnownLanguage } from '../agent-lang-config.js';
 import { svgShare, svgGlobe, svgGamepad, svgCopy, svgTick, svgDownArrow, svgLang, svgFullscreen, svgExitFullscreen } from '../svg.js';
+import { trackFeature, loadDisplayFormat, saveDisplayFormat, restoreRomanization, saveRomanization } from '../usage-prefs.js';
 import { initDarkMode, initLanguageButtons, generateLanguageButtons, initResponsiveTextareaRows, initLocaleSelector } from './page-shared.js';
 
 export function initIPAIndexPage(options) {
@@ -56,10 +59,13 @@ export function initIPAIndexPage(options) {
   if (!process) throw new Error('initIPAIndexPage: "process" is required');
 
   let IPA_DB = {};
-  let currentFormat = null;
+  let currentFormat = restoreRomanization(formatRadioSelector);
   let debounceTimer = null;
   let dbGeneration = 0;
-  let displayFormat = '';
+  let databaseReady = false;
+  let displayFormat = loadDisplayFormat();
+  let detailSpans = [];
+  let rubyDetails = [];
 
   const getVariant = () => {
     if (!variantRadioSelector) return null;
@@ -90,6 +96,7 @@ export function initIPAIndexPage(options) {
   };
 
   const iconMap = { share: svgShare, globe: svgGlobe, gamepad: svgGamepad, lang: svgLang };
+  const resolveSpeakLanguage = getLanguage || (ttsLanguage ? () => ttsLanguage : () => null);
 
   const getWithWords = () => {
     const effectiveId = withWordsCheckboxId || withWordsId;
@@ -126,17 +133,13 @@ export function initIPAIndexPage(options) {
 
   function generateRubyHTML(pairs, formatter) {
     let html = '';
-    for (const [word, ipa] of pairs) {
+    for (let i = 0; i < pairs.length; i++) {
+      const [word, ipa] = pairs[i];
       if (ipa == null) {
         html += `<span class="ruby-item"><span class="ruby-unmatched">${escapeHTML(word)}</span></span>`;
       } else {
-        let displayIPA = ipa;
-        if (formatter) {
-          const formatted = formatter('/' + ipa + '/');
-          const match = formatted.match(/\/(.+?)\//);
-          displayIPA = match ? match[1] : ipa;
-        }
-        html += `<span class="ruby-item"><ruby>${escapeHTML(word)}<rt>${escapeHTML(displayIPA)}</rt></ruby></span>`;
+        const displayIPA = formatRubyReading(ipa, formatter);
+        html += `<span class="ruby-item" data-detail="${i}"><ruby>${escapeHTML(word)}<rt>${escapeHTML(displayIPA)}</rt></ruby></span>`;
       }
     }
     return html;
@@ -163,6 +166,164 @@ export function initIPAIndexPage(options) {
     return { pairs, formattedPairs: formatPairIPAs(pairs, formatter) };
   }
 
+  let detailBox = null;
+  let detailWordEl = null;
+  let detailReadingsEl = null;
+
+  function detailMode() {
+    if (displayFormat === 'json') return 'json';
+    if (displayFormat === 'csv') return 'csv';
+    if (displayFormat === 'ipa') return 'ipa';
+    return 'text';
+  }
+
+  function hideOutputDetail() {
+    if (detailBox) detailBox.classList.remove('is-open');
+  }
+
+  function refreshOutputDetail(text) {
+    hideOutputDetail();
+    if (displayFormat !== 'ruby') rubyDetails = [];
+    if (!text || displayFormat === 'ruby') {
+      detailSpans = [];
+      return;
+    }
+    const { pairs } = buildPairsData();
+    detailSpans = locateOutputWords(text, pairs, getFormatter(), detailMode());
+  }
+
+  function fullscreenDetailAnchor() {
+    if (!fullscreenModal || fullscreenModal.overlay.style.display === 'none') return null;
+    return fullscreenModal.contentEl;
+  }
+
+  function placeOutputDetail() {
+    if (!detailBox) return;
+    const fullscreenEl = fullscreenDetailAnchor();
+    if (fullscreenEl) {
+      fullscreenEl.insertAdjacentElement('afterend', detailBox);
+      return;
+    }
+    const outputEl = document.getElementById(outputId);
+    const rubyEl = document.getElementById(getRubyOutputId());
+    const anchor = displayFormat === 'ruby' && rubyEl ? rubyEl : outputEl;
+    if (anchor) anchor.insertAdjacentElement('afterend', detailBox);
+  }
+
+  function rangeInNode(node) {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || !sel.anchorNode || !node.contains(sel.anchorNode)) return null;
+    if (!node.contains(sel.focusNode)) return null;
+    const range = sel.getRangeAt(0);
+    const before = document.createRange();
+    before.selectNodeContents(node);
+    before.setEnd(range.startContainer, range.startOffset);
+    const start = before.toString().length;
+    return { start, end: start + range.toString().length };
+  }
+
+  function showFullscreenTextDetail() {
+    const pre = fullscreenModal?.contentEl;
+    if (!pre || pre.classList.contains('fullscreen-ruby')) return;
+    const span = rangeInNode(pre);
+    const hit = span ? wordAtRange(detailSpans, span.start, span.end) : null;
+    if (!hit) {
+      hideOutputDetail();
+      return;
+    }
+    showOutputDetail(hit);
+  }
+
+  function showFullscreenRubyDetail(event) {
+    const pre = fullscreenModal?.contentEl;
+    if (!pre) return;
+    const item = event.target.closest?.('.ruby-item');
+    const index = item && pre.contains(item) ? item.dataset.detail : undefined;
+    const hit = index == null ? null : rubyDetails[Number(index)];
+    if (!hit) {
+      hideOutputDetail();
+      return;
+    }
+    showOutputDetail(hit);
+  }
+
+  function showOutputDetail(hit) {
+    if (!detailBox) return;
+    if (!detailBox.classList.contains('is-open')) trackFeature('detail_open', displayFormat || 'text');
+    placeOutputDetail();
+    detailWordEl.textContent = hit.word;
+    detailReadingsEl.replaceChildren();
+    for (const reading of hit.readings) {
+      const li = document.createElement('li');
+      li.textContent = reading;
+      detailReadingsEl.appendChild(li);
+    }
+    detailBox.classList.add('is-open');
+  }
+
+  function showDetailForSelection() {
+    const outputEl = document.getElementById(outputId);
+    if (!outputEl || outputEl.style.display === 'none') return;
+    const hit = wordAtRange(detailSpans, outputEl.selectionStart, outputEl.selectionEnd);
+    if (!hit) {
+      hideOutputDetail();
+      return;
+    }
+    showOutputDetail(hit);
+  }
+
+  function initOutputDetail() {
+    const outputEl = document.getElementById(outputId);
+    if (!outputEl || outputEl.dataset.detailReady) return;
+    outputEl.disabled = false;
+    outputEl.readOnly = true;
+    outputEl.dataset.detailReady = '1';
+
+    detailBox = document.createElement('div');
+    detailBox.className = 'output-detail';
+    const speakLabel = document.getElementById(speakButtonId)?.getAttribute('aria-label') || 'Read word aloud';
+    const speakControl = enableSpeakButton
+      ? `<button type="button" class="btn-icon output-detail-speak" aria-label="${escapeHTML(speakLabel)}" style="display:none"></button>`
+      : '';
+    detailBox.innerHTML = `
+      <span class="output-detail-word"></span>
+      ${speakControl}
+      <ul class="output-detail-readings"></ul>
+      <button type="button" class="output-detail-close" aria-label="Close">&times;</button>`;
+    outputEl.insertAdjacentElement('afterend', detailBox);
+    detailWordEl = detailBox.querySelector('.output-detail-word');
+    detailReadingsEl = detailBox.querySelector('.output-detail-readings');
+    if (enableSpeakButton) {
+      initDetailSpeakButton(detailBox.querySelector('.output-detail-speak'), {
+        getText: () => detailWordEl.textContent,
+        getLanguage: resolveSpeakLanguage
+      });
+      detailBox.querySelector('.output-detail-speak')?.addEventListener('click', () => trackFeature('speak', 'detail'));
+    }
+
+    detailBox.querySelector('.output-detail-close').addEventListener('click', hideOutputDetail);
+
+    const onSelect = () => showDetailForSelection();
+    outputEl.addEventListener('click', onSelect);
+    outputEl.addEventListener('keyup', onSelect);
+
+    const rubyEl = document.getElementById(getRubyOutputId());
+    if (rubyEl && !rubyEl.dataset.detailReady) {
+      rubyEl.dataset.detailReady = '1';
+      rubyEl.addEventListener('click', (event) => {
+        if (displayFormat !== 'ruby') return;
+        const item = event.target.closest?.('.ruby-item');
+        const index = item && rubyEl.contains(item) ? item.dataset.detail : undefined;
+        const hit = index == null ? null : rubyDetails[Number(index)];
+        if (!hit) {
+          hideOutputDetail();
+          return;
+        }
+        showOutputDetail(hit);
+      });
+    }
+  }
+
   const translate = () => {
     const inputEl = document.getElementById(inputId);
     const outputEl = document.getElementById(outputId);
@@ -174,6 +335,8 @@ export function initIPAIndexPage(options) {
       setOutputMode('textarea');
       const rubyEl = document.getElementById(getRubyOutputId());
       if (rubyEl) rubyEl.innerHTML = '';
+      rubyDetails = [];
+      refreshOutputDetail('');
       return;
     }
     if (input.length > 10000) {
@@ -201,12 +364,17 @@ export function initIPAIndexPage(options) {
       });
       if (formatter) ipaResult = formatter(ipaResult);
       setElementValueAnimated(outputId, ipaResult);
+      refreshOutputDetail(ipaResult);
     } else if (displayFormat === 'json') {
       const { pairs } = buildPairsData();
-      setElementValueAnimated(outputId, formatAsJSON(pairs, formatter));
+      const jsonText = formatAsJSON(pairs, formatter);
+      setElementValueAnimated(outputId, jsonText);
+      refreshOutputDetail(jsonText);
     } else if (displayFormat === 'csv') {
       const { pairs } = buildPairsData();
-      setElementValueAnimated(outputId, formatAsCSV(pairs, formatter));
+      const csvText = formatAsCSV(pairs, formatter);
+      setElementValueAnimated(outputId, csvText);
+      refreshOutputDetail(csvText);
     } else if (displayFormat === 'ruby') {
       const { pairs } = process({
         input,
@@ -221,9 +389,11 @@ export function initIPAIndexPage(options) {
       });
       setOutputMode('ruby');
       const rubyEl = document.getElementById(getRubyOutputId());
+      rubyDetails = rubyDetailHits(pairs, formatter);
       if (rubyEl) {
         rubyEl.innerHTML = generateRubyHTML(pairs, formatter);
       }
+      refreshOutputDetail('');
     } else {
       let result = process({
         input,
@@ -236,6 +406,7 @@ export function initIPAIndexPage(options) {
       });
       if (formatter) result = formatter(result);
       setElementValueAnimated(outputId, result);
+      refreshOutputDetail(result);
     }
 
     if (enableShareButton) {
@@ -254,7 +425,7 @@ export function initIPAIndexPage(options) {
   };
 
   const loadDatabase = () => {
-    dbGeneration++;
+    const generation = ++dbGeneration;
     const inputEl = document.getElementById(inputId);
     if (inputEl && inputEl.value && !ipaToWord) {
       setElementValue(outputId, 'loading....');
@@ -262,7 +433,9 @@ export function initIPAIndexPage(options) {
     loadIPADatabase({
       basePath: getDatabasePath(),
       onSuccess: (lookup) => {
+        if (generation !== dbGeneration) return;
         IPA_DB = lookup;
+        databaseReady = true;
         if (ipaToWord) {
           if (footerToolsContainerId) {
             const container = document.getElementById(footerToolsContainerId);
@@ -280,6 +453,7 @@ export function initIPAIndexPage(options) {
         }
       },
       onError: (err) => {
+        if (generation !== dbGeneration) return;
         console.error('Failed to load database:', err);
         setElementValue(outputId, 'Error loading database');
       }
@@ -319,6 +493,8 @@ export function initIPAIndexPage(options) {
             ipaToWord.onInput();
             return;
           }
+          saveRomanization(currentFormat);
+          trackFeature('romanization', currentFormat);
           translate();
         });
       });
@@ -391,17 +567,28 @@ export function initIPAIndexPage(options) {
       document.body.appendChild(overlay);
 
       const closeBtn = overlay.querySelector('.lang-modal-close');
-      const close = () => { overlay.style.display = 'none'; };
+      let releaseFocus = () => {};
+      const close = () => {
+        if (overlay.style.display === 'none') return;
+        overlay.style.display = 'none';
+        releaseFocus();
+      };
+      const open = () => {
+        const previouslyFocused = document.activeElement;
+        overlay.style.display = 'flex';
+        releaseFocus = bindDialog(overlay, {
+          onClose: close,
+          initialFocus: closeBtn,
+          previouslyFocused
+        });
+      };
 
       closeBtn.addEventListener('click', close);
       overlay.addEventListener('click', (e) => {
         if (e.target === overlay) close();
       });
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && overlay.style.display !== 'none') close();
-      });
 
-      langModal = { overlay, close };
+      langModal = { overlay, close, open };
     }
     return langModal;
   };
@@ -414,7 +601,7 @@ export function initIPAIndexPage(options) {
       wrapperTag: 'div'
     });
     if (applyTranslations) applyTranslations(currentLocale);
-    modal.overlay.style.display = 'flex';
+    modal.open();
   };
 
   // Fullscreen output modal
@@ -433,17 +620,44 @@ export function initIPAIndexPage(options) {
 
       const closeBtn = overlay.querySelector('.fullscreen-close');
       const contentEl = overlay.querySelector('.fullscreen-text');
-      const close = () => { overlay.style.display = 'none'; };
+      let releaseFocus = () => {};
+      const close = () => {
+        if (overlay.style.display === 'none') return;
+        const detailInside = detailBox && overlay.contains(detailBox);
+        overlay.style.display = 'none';
+        if (detailInside) {
+          hideOutputDetail();
+          placeOutputDetail();
+        }
+        releaseFocus();
+      };
+      const open = () => {
+        const previouslyFocused = document.activeElement;
+        overlay.style.display = 'flex';
+        releaseFocus = bindDialog(overlay, {
+          onClose: close,
+          initialFocus: closeBtn,
+          previouslyFocused
+        });
+      };
 
       closeBtn.addEventListener('click', close);
       overlay.addEventListener('click', (e) => {
         if (e.target === overlay) close();
       });
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && overlay.style.display !== 'none') close();
+      contentEl.addEventListener('click', (event) => {
+        if (contentEl.classList.contains('fullscreen-ruby')) {
+          showFullscreenRubyDetail(event);
+          return;
+        }
+        showFullscreenTextDetail();
+      });
+      contentEl.addEventListener('mouseup', () => {
+        if (contentEl.classList.contains('fullscreen-ruby')) return;
+        showFullscreenTextDetail();
       });
 
-      fullscreenModal = { overlay, contentEl, close };
+      fullscreenModal = { overlay, contentEl, close, open };
     }
     return fullscreenModal;
   };
@@ -463,8 +677,16 @@ export function initIPAIndexPage(options) {
     initSpeakButton({
       buttonId: speakButtonId,
       inputId: inputId,
-      getLanguage: getLanguage || (ttsLanguage ? () => ttsLanguage : () => null)
+      getLanguage: resolveSpeakLanguage
     });
+    document.getElementById(speakButtonId)?.addEventListener('click', () => trackFeature('speak', 'input'));
+  }
+
+  initOutputDetail();
+
+  const directionSwitch = document.getElementById('direction-switch');
+  if (directionSwitch && !ipaToWord) {
+    directionSwitch.addEventListener('click', () => trackFeature('direction_switch', 'word_to_ipa'));
   }
 
   // Output controls — copy button and display format dropdown
@@ -480,17 +702,25 @@ export function initIPAIndexPage(options) {
         } else {
           textToCopy = document.getElementById(outputId)?.value || '';
         }
-        navigator.clipboard.writeText(textToCopy).then(() => {
+        trackFeature('copy', displayFormat || 'text');
+        copyToClipboard(textToCopy).then((ok) => {
+          if (!ok) {
+            copyBtn.setAttribute('aria-label', 'Copy failed');
+            setTimeout(() => copyBtn.setAttribute('aria-label', 'Copy'), 1500);
+            return;
+          }
           copyBtn.innerHTML = svgTick;
           setTimeout(() => { copyBtn.innerHTML = svgCopy; }, 1500);
         });
       });
     }
 
-    formatBtnEl = document.getElementById('display-format-btn');
+      formatBtnEl = document.getElementById('display-format-btn');
     if (formatBtnEl) {
       formatLabels = { '': L.textAndIpa, ruby: L.ruby || 'Ruby', ipa: L.onlyIpa, json: 'JSON', csv: 'CSV' };
-      formatBtnEl.innerHTML = `${L.textAndIpa} ${svgDownArrow}`;
+      formatBtnEl.innerHTML = `${formatLabels[displayFormat] || L.textAndIpa} ${svgDownArrow}`;
+      formatBtnEl.setAttribute('aria-haspopup', 'menu');
+      formatBtnEl.setAttribute('aria-controls', 'display-format-menu');
 
       formatDropdown = {
         el: null,
@@ -498,17 +728,21 @@ export function initIPAIndexPage(options) {
         show() {
           if (!this.el) {
             this.el = document.createElement('div');
+            this.el.id = 'display-format-menu';
             this.el.className = 'format-dropdown';
+            this.el.setAttribute('role', 'menu');
             this.el.style.display = 'none';
             this.el.innerHTML = Object.entries(formatLabels).map(([val, label]) =>
-              `<button class="format-dropdown-menu-item" value="${val}">${label}</button>`
+              `<button type="button" role="menuitem" class="format-dropdown-menu-item" value="${val}">${escapeHTML(label)}</button>`
             ).join('');
             this.el.querySelectorAll('.format-dropdown-menu-item').forEach(item => {
               item.addEventListener('click', () => {
                 displayFormat = item.value;
+                saveDisplayFormat(displayFormat);
+                trackFeature('display_format', displayFormat || 'text');
                 formatBtnEl.innerHTML = `${formatLabels[item.value]} ${svgDownArrow}`;
                 formatDropdown.hide();
-                if (!ipaToWord) translate();
+                translate();
               });
             });
             outputControls.appendChild(this.el);
@@ -560,6 +794,7 @@ export function initIPAIndexPage(options) {
         output = document.getElementById(outputId)?.value || '';
       }
       if (!output) return;
+      trackFeature('fullscreen', displayFormat || 'text');
       const modal = getFullscreenModal();
       if (isRuby) {
         modal.contentEl.classList.add('fullscreen-ruby');
@@ -568,7 +803,7 @@ export function initIPAIndexPage(options) {
         modal.contentEl.classList.remove('fullscreen-ruby');
         modal.contentEl.textContent = output;
       }
-      modal.overlay.style.display = 'flex';
+      modal.open();
     });
 
   }
@@ -630,6 +865,7 @@ export function initIPAIndexPage(options) {
     if (e) e.stopPropagation();
     const input = document.getElementById(inputId)?.value || '';
     if (!input.trim()) return;
+    trackFeature('share');
 
     const { pairs, formattedPairs } = buildPairsData();
 
@@ -736,26 +972,42 @@ export function initIPAIndexPage(options) {
     if (!raw || raw.page !== 'translator') return;
 
     if (raw.lang && raw.lang !== gameLabel) {
-      const params = new URLSearchParams(window.location.search);
-      const b64 = params.get('d');
-      if (b64) window.location.href = `../${raw.lang}/index.html?d=${b64}`;
+      if (isKnownLanguage(raw.lang)) {
+        const params = new URLSearchParams(window.location.search);
+        const b64 = params.get('d');
+        if (b64) {
+          window.location.href = `../${raw.lang}/index.html?d=${b64}`;
+          return;
+        }
+      }
+      clearShareParams();
       return;
     }
 
     clearShareParams();
 
+    let applied = false;
     if (raw.text) {
       const inputEl = document.getElementById(inputId);
-      if (inputEl) inputEl.value = raw.text;
+      if (inputEl) {
+        inputEl.value = raw.text;
+        applied = true;
+      }
     }
 
-    if (raw.format && formatRadioSelector) {
-      const formatRadio = document.querySelector(`${formatRadioSelector}[id="${raw.format}"]`);
+    if (typeof raw.format === 'string' && raw.format && formatRadioSelector) {
+      const formatRadio = document.querySelector(`${formatRadioSelector}[id="${CSS.escape(raw.format)}"]`);
       if (formatRadio) {
         formatRadio.checked = true;
         currentFormat = raw.format;
+        saveRomanization(raw.format);
+        applied = true;
       }
     }
+
+    // The dictionary request may already have finished (empty input) or not
+    // started yet. Translate now when it has; otherwise loadDatabase will.
+    if (applied && databaseReady) translate();
   })();
 
   setupEventListeners();

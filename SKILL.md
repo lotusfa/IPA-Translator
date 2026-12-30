@@ -25,6 +25,26 @@ Use a browser automation tool (agent-browser, Playwright, Puppeteer, or a CLI wr
 
 Docs mode (no translate): open `agent.html` with **no query string**, or `?help=1`.
 
+
+## Local CLI (clone / submodule)
+
+No browser needed. Requires Node.js ≥ 18.
+
+```bash
+git clone https://git.souls-like.com/fj/IPA-Translator.git
+cd IPA-Translator
+./cli.sh --language cantonese "你好"
+./cli.sh -l cantonese -f Jyutping "你好"
+./cli.sh -l mandarin -v hans -f Pinyin -i in.txt -o out.txt
+echo "hello" | ./cli.sh -l english -v UK
+# optional: npm link  →  ipa-translator -l cantonese 你好
+```
+
+Flags: `-l` / `--language` (required), `-f` / `--format`, `-v` / `--variant`,
+`-D` / `--display` (`ipa` default, or `normal`|`json`|`csv`), `-i` / `-o`.
+
+Agents that can run shell on a checkout should prefer this CLI over `agent.html`.
+
 ## Base URL
 
 [https://toolbox.lotusfa.com/ipa/agent.html](https://toolbox.lotusfa.com/ipa/agent.html)
@@ -47,7 +67,8 @@ agent.html?language=<code>&input=<text>[&format=<format>][&variant=<variant>][&d
 | `language` | Yes (translate) | Language code (**case-insensitive**) |
 | `input` | Yes (translate) | Text to translate (URL-encode non-ASCII) |
 | `format` | No | Output format key (Jyutping, Pinyin, …). Omit for raw IPA. `IPA_org` is identity (raw IPA). |
-| `variant` | No | Language variant; default when omitted |
+| `variant` | No | Language variant. Omitted Mandarin follows the page: simplified input uses `hans`, otherwise `hant`. Omitted Vietnamese is `C` (Central), matching the page. |
+| `applyPhonology` | No | Korean only. `1` or `true` applies phonological rules. Omit to match the page default (off). |
 | `displayFormat` | No | `normal` (default), `ipa`, `json`, `csv`. **No `ruby`** (UI-only). |
 | `help` / `docs=1` | Docs | Show documentation instead of translating |
 
@@ -96,6 +117,7 @@ agent-browser get text "pre#output"
 - [Cantonese → Jyutping](https://toolbox.lotusfa.com/ipa/agent.html?language=cantonese&format=Jyutping&input=%E4%BD%A0%E5%A5%BD)
 - [Mandarin → Pinyin](https://toolbox.lotusfa.com/ipa/agent.html?language=mandarin&variant=hans&format=Pinyin&input=%E4%BD%A0%E5%A5%BD)
 - [German IPA](https://toolbox.lotusfa.com/ipa/agent.html?language=german&input=Hallo%20Welt)
+- [Vietnamese (Central, page default)](https://toolbox.lotusfa.com/ipa/agent.html?language=vietnamese&format=tone_simple&input=Xin%20chao)
 - [Vietnamese (Southern)](https://toolbox.lotusfa.com/ipa/agent.html?language=vietnamese&variant=S&format=tone_simple&input=Xin%20chao)
 - [Korean](https://toolbox.lotusfa.com/ipa/agent.html?language=korean&input=%EC%95%88%EB%85%95%ED%95%98%EC%84%B8%EC%9A%94)
 - [Japanese](https://toolbox.lotusfa.com/ipa/agent.html?language=japanese&input=%E3%81%93%E3%82%93%E3%81%AB%E3%81%A1%E3%81%AF)

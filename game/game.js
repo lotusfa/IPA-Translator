@@ -20,8 +20,10 @@
 // - pairs: [[word, rawIPA], ...]
 // - formattedPairs: [[word, formattedOutput], ...] (or same as pairs if no format)
 
-import { shuffle, resetVoiceCache } from './game-types/utils.js';
+import { shuffle, resetVoiceCache, escapeHtml } from './game-types/utils.js';
 import { compressAndEncode, parseShareFromUrl, clearShareParams, getShareModal } from '../js/share.js';
+import { isKnownLanguage } from '../js/agent-lang-config.js';
+import { bindDialog } from '../js/utils.js';
 import { svgShare } from '../js/svg.js';
 import { initGameI18n, t } from './game-i18n.js';
 import * as wordToIpa from './game-types/wordToIpa.js';
@@ -70,15 +72,16 @@ function loadGameData() {
 
 async function createTranslatorUrl() {
   const data = loadGameData();
-  if (!data) return `../${data?.language || 'cantonese'}/index.html`;
+  const lang = data && isKnownLanguage(data.language) ? data.language : 'cantonese';
+  if (!data) return `../${lang}/index.html`;
   const shareData = {
     page: 'translator',
-    lang: data.language || '',
+    lang,
     text: data.text || '',
     format: data.format || '',
   };
   const b64 = await compressAndEncode(shareData);
-  const url = new URL(`../${data.language}/index.html`, window.location.href);
+  const url = new URL(`../${lang}/index.html`, window.location.href);
   url.searchParams.set('d', b64);
   return url.toString();
 }
@@ -141,8 +144,8 @@ function startScreen() {
   }
 
   const totalPairs = gameData.pairs.length;
-  const formatLabel = gameData.format || 'IPA';
-  const langLabel = gameData.language || '';
+  const formatLabel = escapeHtml(gameData.format || 'IPA');
+  const langLabel = escapeHtml(gameData.language || '');
 
   // Suggested lengths — cap at total pairs
   let lengths = [...new Set([5, 10, 20, totalPairs].filter(n => n <= totalPairs))];
@@ -153,9 +156,9 @@ function startScreen() {
 
   // Truncate source text for preview
   const previewText = gameData.text
-    ? gameData.text.length > 60
+    ? escapeHtml(gameData.text.length > 60
       ? gameData.text.slice(0, 60) + '…'
-      : gameData.text
+      : gameData.text)
     : null;
 
   function render() {
@@ -318,27 +321,36 @@ function quizScreen() {
 // ============================================
 
 function showQuitConfirm(onQuit) {
+  const previouslyFocused = document.activeElement;
   const overlay = document.createElement('div');
   overlay.className = 'game-quit-overlay';
   overlay.innerHTML = `
-    <div class="game-quit-modal">
-      <p>${t('game_quit_question')}</p>
+    <div class="game-quit-modal" role="dialog" aria-modal="true">
+      <p>${escapeHtml(t('game_quit_question'))}</p>
       <div class="game-quit-actions">
-        <button class="game-btn game-cancel-quit-btn">${t('game_stay')}</button>
-        <button class="game-btn game-confirm-quit-btn">${t('game_quit')}</button>
+        <button class="game-btn game-cancel-quit-btn">${escapeHtml(t('game_stay'))}</button>
+        <button class="game-btn game-confirm-quit-btn">${escapeHtml(t('game_quit'))}</button>
       </div>
     </div>
   `;
   app.appendChild(overlay);
 
-  overlay.querySelector('.game-cancel-quit-btn').addEventListener('click', () => {
+  let release = () => {};
+  const close = () => {
+    release();
     overlay.remove();
+  };
+  release = bindDialog(overlay, {
+    onClose: close,
+    initialFocus: overlay.querySelector('.game-confirm-quit-btn'),
+    previouslyFocused
   });
+
+  overlay.querySelector('.game-cancel-quit-btn').addEventListener('click', close);
   overlay.querySelector('.game-confirm-quit-btn').addEventListener('click', () => {
-    overlay.remove();
+    close();
     onQuit();
   });
-  overlay.querySelector('.game-confirm-quit-btn').focus();
 }
 
 // ============================================

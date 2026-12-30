@@ -2,7 +2,7 @@
  * Debug: Testing [kʷɔ:k] conversion
  */
 
-import { formatYueJyutping } from '../js/format/yue.format.js';
+import { formatYueJyutping } from '../../js/format/yue.format.js';
 
 console.log('\n=== Debug: Testing [kʷɔ:k] conversion ===\n');
 
@@ -32,9 +32,12 @@ console.log('  formatYueJyutping("/kʷɔ:˧k/"):', formatYueJyutping('/kʷɔ:˧k
 console.log();
 
 // The actual problem: input is /kwɔ:k˧/ not /kʷɔ:k˧/
-console.log('Test 5: Input /kwɔ:k˧/ (using regular k instead of kʷ)');
+console.log('Test 5: Input /kwɔ:k˧/ (user-typed kw, normalized to kʷ)');
 console.log('  formatYueJyutping("/kwɔ:k˧/"):', formatYueJyutping('/kwɔ:k˧/'));
-console.log('  This is different! "kw" is not the same as "kʷ"');
+if (formatYueJyutping('/kwɔ:k˧/') !== formatYueJyutping('/kʷɔ:k˧/')) {
+  console.log('  FAIL: kw was not normalized to kʷ');
+  process.exit(1);
+}
 console.log();
 
 // Let's check what "kw" as a sequence means

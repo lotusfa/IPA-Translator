@@ -123,10 +123,9 @@ function convertFinal(ipaFinal, pinyinInitial = '', isZeroInitialCase = false) {
   // 但因為上方已經優先處理了空韻，這裡主要是清理剩餘的特殊符號
   if (result === 'ɥɛn') {
     result = isZeroInitialCase ? 'yuan' : 'uan';
-  } else if (['j', 'q', 'x'].includes(pinyinInitial)) {
-    result = result.replace(/ɥ/g, 'ü');
   } else {
-    result = result.replace(/ɥ/g, 'u');
+    // ɥ is the ü glide. j/q/x spell it as u; n/l keep ü (nü, lüe).
+    result = result.replace(/ɥ/g, 'ü');
   }
 
   result = fixOrthography(result, pinyinInitial);
@@ -396,21 +395,3 @@ export function convertIPATextToZhuyin(text) {
 
 export function formatIPA_num(text) { return text.replace(/˥/g, '5').replace(/˧/g, '3').replace(/˨/g, '2').replace(/˩/g, '1'); }
 export function formatIPA_org(text) { return text; }
-export function formatJyutpingMandarin(text) { return text.replace(/˥˥/g, 'ˆ').replace(/˧˥/g, 'ˊ').replace(/˨˩˦/g, 'ˇ').replace(/˥˩/g, 'ˋ'); }
-export const formatJyutping = formatJyutpingMandarin;
-
-export function formatMandarinOutput(text, options = {}) {
-  if (typeof document !== 'undefined') {
-    const IPA_num = document.getElementById('IPA_num');
-    const IPA_org = document.getElementById('IPA_org');
-    const Pinyin = document.getElementById('Pinyin');
-    const Pinyin_num = document.getElementById('Pinyin_num');
-    const Zhuyin = document.getElementById('Zhuyin');
-    if (IPA_num?.checked) return formatIPA_num(text);
-    if (IPA_org?.checked) return formatIPA_org(text);
-    if (Pinyin_num?.checked) return convertIPATextToPinyin(text);
-    if (Pinyin?.checked) return convertIPATextToPinyinWithMarks(text);
-    if (Zhuyin?.checked) return convertIPATextToZhuyin(text);
-  }
-  return text;
-}

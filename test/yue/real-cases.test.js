@@ -11,7 +11,7 @@ import {
   formatYueAcademy,
   formatYueYale,
   formatYueLiu
-} from '../js/format/yue.format.js';
+} from '../../js/format/yue.format.js';
 
 const results = {
   passed: 0,
@@ -243,5 +243,7 @@ assert('嘢 Jyutping: /jɛ:˩˧/ → /je5/',
 console.log('\n========================================');
 console.log(`Test Results: ${results.passed} passed, ${results.failed} failed`);
 console.log('========================================\n');
+
+if (results.failed > 0) process.exit(1);
 
 export default results;

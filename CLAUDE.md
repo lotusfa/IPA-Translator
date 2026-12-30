@@ -33,12 +33,11 @@ IPA-Translator is a static HTML/JavaScript web application that translates text 
 │   ├── utils.js          # Utilities: loadIPADatabase, normalizeIPAData, DOM helpers
 │   ├── tts.js            # TTS: speak(), selectBestVoice(), initSpeakButton, createSpeakButton
 │   ├── share.js          # Compress/encode data into shareable URLs, clipboard helpers
-│   ├── svg.js            # SVG icon data exported as strings
+│   ├── svg.js            # SVG icon data exported as strings (dark/light, speak/pause)
 │   └── syllable-decompose.js  # Breaks IPA into onset/rhyme/tone (imports from format/)
 ├── json/                 # IPA mapping data (one file per language/variant)
 ├── config/               # Shared configuration (languages.json → nav buttons)
 ├── css/                  # Shared stylesheets
-├── img/                  # SVG icons (dark/light mode, speak/pause)
 ├── lib/                  # Third-party libs (jQuery, DataTables)
 └── test/                 # Test suites (test/yue/, test/zh/)
 ```
@@ -133,7 +132,7 @@ The game is a vanilla JS SPA (no heavy frameworks) for IPA learning. Users enter
 ```
 
 - `pairs` — Raw IPA from database: `[[word, rawIPA], ...]` (e.g., `"tsɪ˥"`)
-- `formattedPairs` — Formatted output: raw IPA wrapped in `/.../`, passed through active formatter, content extracted. e.g., `"/tsɪ˥/" → formatJyutping → "/tsi1/" → "tsi1"`. Same as `pairs` if no formatter active.
+- `formattedPairs` — Formatted output. Dictionary IPA already includes slashes (`"/tsɪ˥/"`). Pass that string through the active formatter and extract the text inside `/.../` (do not wrap it a second time). e.g. `"/tsɪ˥/" → formatJyutping → "/tsi1/" → "tsi1"`. Same as `pairs` if no formatter is active.
 - `language` — From `gameLabel` in language main.js (e.g., `"cantonese"`)
 - `format` — Currently selected format radio ID (e.g., `"Jyutping"`, `""` if none)
 

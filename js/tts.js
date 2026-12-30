@@ -53,6 +53,23 @@ const LANG_OVERRIDES = {
 const norm = (lang) => lang.toLowerCase().replace('_', '-');
 
 /**
+ * Chrome labels the Cantonese voice yue-HK, while these pages ask for zh-HK.
+ * Treat those tags as the same language so the speaker is shown when that voice exists.
+ */
+const LANG_ALIASES = {
+  'zh-hk': ['zh-hk', 'yue-hk', 'yue'],
+  'yue-hk': ['zh-hk', 'yue-hk', 'yue'],
+  'yue': ['zh-hk', 'yue-hk', 'yue'],
+};
+
+function voiceMatchesLang(voiceLang, targetLang) {
+  const voice = norm(voiceLang);
+  const target = norm(targetLang);
+  const aliases = LANG_ALIASES[target] || [target];
+  return aliases.some((alias) => voice === alias || voice.startsWith(alias + '-'));
+}
+
+/**
  * Check if voice is available for a language
  */
 export async function selectBestVoice(lang) {
@@ -74,7 +91,7 @@ export async function selectBestVoice(lang) {
   const targetLang = norm(lang);
   const preferred = VOICE_PRIORITY[lang] || [];
 
-  const langVoices = voices.filter(v => norm(v.lang) === targetLang || norm(v.lang).startsWith(targetLang + '-'));
+  const langVoices = voices.filter(v => voiceMatchesLang(v.lang, targetLang));
 
   if (langVoices.length === 0) return null;
 
@@ -114,76 +131,14 @@ export async function speak(text, lang = 'en-US', { onEnd, onError } = {}) {
   synth.speak(utterance);
 }
 
-/**
- * UI Controller with Visibility Logic
- */
-export function initSpeakButton({ buttonId = 'speak-btn', inputId = 'cWords_tBox', language = 'en-US', getLanguage = null }) {
-  const btn = document.getElementById(buttonId);
-  const input = document.getElementById(inputId);
-  if (!btn || !input) return;
-
-  btn.innerHTML = svgVoice;
-  const pathEl = btn.querySelector('path');
-  let isPlaying = false;
-
-  const setIcon = (showPause) => {
-    pathEl.setAttribute('d', showPause ? pathPause : pathVoice);
-  };
-
-  const updateVisibility = async () => {
-    const currentLang = getLanguage ? getLanguage() : language;
-    const voice = await selectBestVoice(currentLang);
-    btn.style.display = voice ? 'inline-flex' : 'none';
-  };
-
-  updateVisibility();
-  if (window.speechSynthesis.onvoiceschanged !== undefined) {
-    window.speechSynthesis.addEventListener('voiceschanged', updateVisibility);
-  }
-
-  btn.addEventListener('click', () => {
-    if (isPlaying) {
-      window.speechSynthesis.cancel();
-      isPlaying = false;
-      setIcon(false);
-      return;
-    }
-
-    const text = input.value.trim();
-    if (!text) return;
-
-    const currentLang = getLanguage ? getLanguage() : language;
-    isPlaying = true;
-    setIcon(true);
-
-    speak(text, currentLang, {
-      onEnd: () => {
-        isPlaying = false;
-        setIcon(false);
-      }
-    });
-  });
+function speakLanguage(getLanguage, language) {
+  return getLanguage ? getLanguage() : language;
 }
 
-/** Same voice check and speech path as the input speak button, for one detail-row word. */
-export function initDetailSpeakButton(btn, { getText, getLanguage = null, language = 'en-US' } = {}) {
-  if (!btn || !getText) return;
-
-  btn.innerHTML = svgVoice;
-  const pathEl = btn.querySelector('path');
-  let isPlaying = false;
-
-  const setIcon = (showPause) => {
-    pathEl.setAttribute('d', showPause ? pathPause : pathVoice);
-  };
-
+/** Show the button only when this language has a voice, including later voice-list updates. */
+function watchVoice(btn, getLang) {
   const updateVisibility = async () => {
-    const currentLang = getLanguage ? getLanguage() : language;
-    let voice = await selectBestVoice(currentLang);
-    // Master matches zh-HK exactly. The installed Cantonese voice is yue-HK.
-    if (!voice && currentLang && currentLang.toLowerCase() === 'zh-hk') {
-      voice = await selectBestVoice('yue-HK');
-    }
+    const voice = await selectBestVoice(getLang());
     btn.style.display = voice ? 'inline-flex' : 'none';
   };
 
@@ -191,6 +146,16 @@ export function initDetailSpeakButton(btn, { getText, getLanguage = null, langua
   if (window.speechSynthesis.onvoiceschanged !== undefined) {
     window.speechSynthesis.addEventListener('voiceschanged', updateVisibility);
   }
+}
+
+function bindSpeakClick(btn, getText, getLang) {
+  btn.innerHTML = svgVoice;
+  const pathEl = btn.querySelector('path');
+  let isPlaying = false;
+
+  const setIcon = (showPause) => {
+    pathEl.setAttribute('d', showPause ? pathPause : pathVoice);
+  };
 
   btn.addEventListener('click', () => {
     if (isPlaying) {
@@ -203,25 +168,38 @@ export function initDetailSpeakButton(btn, { getText, getLanguage = null, langua
     const text = (getText() || '').trim();
     if (!text) return;
 
-    const currentLang = getLanguage ? getLanguage() : language;
     isPlaying = true;
     setIcon(true);
 
-    (async () => {
-      let lang = currentLang;
-      const voice = await selectBestVoice(lang);
-      // Same fallback as the button visibility: installed Cantonese voice is yue-HK.
-      if (!voice && lang && String(lang).toLowerCase() === 'zh-hk') lang = 'yue-HK';
-      speak(text, lang, {
-        onEnd: () => {
-          isPlaying = false;
-          setIcon(false);
-        }
-      });
-    })();
+    speak(text, getLang(), {
+      onEnd: () => {
+        isPlaying = false;
+        setIcon(false);
+      }
+    });
   });
 }
 
+/**
+ * UI Controller with Visibility Logic
+ */
+export function initSpeakButton({ buttonId = 'speak-btn', inputId = 'cWords_tBox', language = 'en-US', getLanguage = null }) {
+  const btn = document.getElementById(buttonId);
+  const input = document.getElementById(inputId);
+  if (!btn || !input) return;
+
+  const getLang = () => speakLanguage(getLanguage, language);
+  watchVoice(btn, getLang);
+  bindSpeakClick(btn, () => input.value, getLang);
+}
+
+/** Same voice check and speech path as the input speak button, for one detail-row word. */
+export function initDetailSpeakButton(btn, { getText, getLanguage = null, language = 'en-US' } = {}) {
+  if (!btn || !getText) return;
+  const getLang = () => speakLanguage(getLanguage, language);
+  watchVoice(btn, getLang);
+  bindSpeakClick(btn, getText, getLang);
+}
 
 /**
  * Global flag for voice support (for ipa_list pages)

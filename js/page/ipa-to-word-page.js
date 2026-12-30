@@ -10,6 +10,7 @@ import { initIPAIndexPage } from './ipa-index-page.js';
 import { svgInfo } from '../svg.js';
 import { createIPAToWordIndex } from '../ipa-to-word.js';
 import { createOutputDetail } from './output-detail.js';
+import { trackFeature } from '../usage-prefs.js';
 
 export function initIPAToWordPage(options) {
   const {
@@ -153,6 +154,7 @@ export function initIPAToWordPage(options) {
     const word = candidate && candidate.word;
     if (!word) return;
     outputEl.value += word;
+    trackFeature('ipa_to_word_select');
     inputEl.value = current.rest || '';
     lastSeenInput = inputEl.value;
     detail.show({ word: candidate.word, readings: candidateReadings(candidate) });
@@ -303,6 +305,11 @@ export function initIPAToWordPage(options) {
   // Keep the reverse output editable so chosen text can be deleted.
   outputEl.readOnly = false;
   outputEl.disabled = false;
+
+  const directionSwitch = document.getElementById('direction-switch');
+  if (directionSwitch) {
+    directionSwitch.addEventListener('click', () => trackFeature('direction_switch', 'ipa_to_word'));
+  }
 
   // Land in the input so typing can start without clicking.
   inputEl.focus();

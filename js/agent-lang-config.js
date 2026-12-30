@@ -2,7 +2,10 @@
  * Language configuration for the agent interface.
  * Maps language codes to database paths, processors, variants, and formatters.
  *
- * When adding a new language, update this file alongside the language's main.js.
+ * When adding a new language, update this file alongside the language's main.js
+ * and the checked controls in that language's index.html.
+ * allowWordSearch / defaultVariant / applyPhonology here must match those defaults.
+ * The HTML checkboxes are the UI source of truth; this file cannot import them.
  */
 
 export const LANGUAGES = {
@@ -65,7 +68,8 @@ export const LANGUAGES = {
     processor: 'longestMatch',
     maxWordLength: 6,
     variants: { C: 'C', N: 'N', S: 'S' },
-    defaultVariant: 'S',
+    defaultVariant: 'C',
+    allowWordSearch: true,
     formats: {
       IPA_org: null,
       IPA_num: 'vi.format.js:formatIPANumbers',
@@ -77,12 +81,16 @@ export const LANGUAGES = {
     databasePath: './json/ja.json',
     processor: 'charBased',
     maxWordLength: 6,
+    allowWordSearch: true,
   },
   korean: {
     name: 'Korean',
     databasePath: './json/ko.json',
     processor: 'korean',
     maxWordLength: 6,
+    allowWordSearch: true,
+    // Page checkbox #apply_phonology is unchecked by default.
+    applyPhonology: false,
   },
   khmer: {
     name: 'Khmer',
@@ -198,4 +206,9 @@ export function getValidFormats(languageCode) {
 export function getValidVariants(languageCode) {
   const lang = LANGUAGES[languageCode];
   return lang && lang.variants ? Object.keys(lang.variants) : [];
+}
+
+/** Language folder codes that are safe to interpolate into a relative URL. */
+export function isKnownLanguage(code) {
+  return typeof code === 'string' && Object.prototype.hasOwnProperty.call(LANGUAGES, code);
 }

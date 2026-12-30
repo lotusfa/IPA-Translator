@@ -1,16 +1,18 @@
 /**
  * Game formattedPairs Extraction Tests
  *
- * Tests the per-syllable formatting algorithm used to create formattedPairs
- * for the game. The same algorithm appears in:
- *   - js/ipa-index-page.js (inline, game button click handler)
- *   - js/game-entry.js (inline, createGameButton click handler)
+ * Tests formatPairIPAs (js/format-display.js), which the translator uses
+ * for JSON/CSV output, ruby, and game formattedPairs.
  *
- * Algorithm: For each [word, ipa] pair, wrap IPA in /.../, run through
- * formatter, extract content between slashes. If no formatter, use raw IPA.
+ * Algorithm (js/format-display.js formatPairIPAs):
+ * Dictionary IPA may already include slashes ("/nei˩˧/"). Do not wrap
+ * those again. Run the formatter, then keep the first /.../ reading
+ * without the slashes. If no formatter, keep the raw IPA, slashes included.
  *
  * Run with: node test/game-formatted-pairs.test.js
  */
+
+import { formatPairIPAs, formatRubyReading, formatAsJSON, formatAsCSV } from '../js/format-display.js';
 
 import {
   formatIPA_num as formatCantoneseIPA_num,
@@ -57,13 +59,7 @@ function assert(name, actual, expected) {
 // ============================================
 
 function extractFormattedPairs(pairs, formatter) {
-  return pairs.map(([w, ipa]) => {
-    if (!formatter) return [w, ipa];
-    // IPA values already have slashes from the database (e.g. "/ni˥˩/")
-    const formatted = formatter(ipa);
-    const match = formatted.match(/\/(.+?)\//);
-    return [w, match ? match[1] : formatted];
-  });
+  return formatPairIPAs(pairs, formatter);
 }
 
 // ============================================
@@ -75,8 +71,8 @@ const cantonesePairs = [["你", "/nei˥˩/"], ["好", "/hou21/"]];
 console.log('\n=== Cantonese: No Formatter ===');
 {
   const pairs = extractFormattedPairs(cantonesePairs, null);
-  assert('你 → nei˥˩', pairs[0], ["你", "nei˥˩"]);
-  assert('好 → hou21', pairs[1], ["好", "hou21"]);
+  assert('你 → /nei˥˩/', pairs[0], ["你", "/nei˥˩/"]);
+  assert('好 → /hou21/', pairs[1], ["好", "/hou21/"]);
 }
 
 // ============================================
@@ -109,8 +105,26 @@ console.log('\n=== Cantonese: IPA_num ===');
 console.log('\n=== Cantonese: Jyutping ===');
 {
   const pairs = extractFormattedPairs(cantonesePairs, formatYueJyutping);
-  // Verify pairs extracted without crash
+  // ˥˩ is not a listed contour; the high tone mark maps to Jyutping tone 1.
+  assert('你 → nei1 (no stray slash)', pairs[0], ["你", "nei1"]);
   assert('Pair count', pairs.length, cantonesePairs.length);
+  // Dictionary form "/nei˩˧/" must not be wrapped again (that produced "/nei5").
+  const dictionaryForm = formatPairIPAs([['你', '/nei˩˧/']], formatYueJyutping);
+  assert('你 /nei˩˧/ → nei5', dictionaryForm[0], ['你', 'nei5']);
+
+  // Alternate readings: the formatted value is the first reading only, with no slash.
+  const hello = [['你好', '/nei˩˧ hou˧˥/, /lei˩˧ hou˧˥/']];
+  const helloAll = formatPairIPAs(hello, formatYueJyutping);
+  assert('你好 formatted value is the first reading', helloAll[0], ['你好', 'nei5 hou2']);
+  const helloJSON = JSON.parse(formatAsJSON(hello, formatYueJyutping));
+  assert('你好 JSON formatted is the first reading', helloJSON[0].formatted, 'nei5 hou2');
+  assert('你好 JSON formatted has no leading slash', helloJSON[0].formatted.includes('/'), false);
+  assert('你好 JSON keeps the dictionary IPA', helloJSON[0].ipa, '/nei˩˧ hou˧˥/, /lei˩˧ hou˧˥/');
+  const helloCSV = formatAsCSV(hello, formatYueJyutping);
+  assert('你好 CSV formatted is the first reading', helloCSV.includes('"nei5 hou2"'), true);
+  assert('你好 CSV does not join the alternate reading', helloCSV.includes('lei5 hou2'), false);
+  assert('ruby 你好 keeps the first reading', formatRubyReading(hello[0][1], formatYueJyutping), 'nei5 hou2');
+  assert('ruby 行 keeps the first of four', formatRubyReading('/ha:ŋ˨˩/, /hɐŋ˨˩/, /hɐŋ˨/, /hɔ:ŋ˨˩/', formatYueJyutping), 'haang4');
   for (const [word] of pairs) {
     assert(`Word preserved: ${word}`, true, true);
   }
@@ -229,23 +243,23 @@ console.log('\n=== Edge Case: Repeated Characters ===');
 {
   const pairs = [["人", "/jan45/"], ["人", "/jan45/"]];
   const result = extractFormattedPairs(pairs, null);
-  assert('人[0] → jan45', result[0], ["人", "jan45"]);
-  assert('人[1] → jan45', result[1], ["人", "jan45"]);
+  assert('人[0] → /jan45/', result[0], ["人", "/jan45/"]);
+  assert('人[1] → /jan45/', result[1], ["人", "/jan45/"]);
 }
 
 console.log('\n=== Edge Case: Single Pair ===');
 {
   const pairs = [["我", "/ngɐ5/"]];
   const result = extractFormattedPairs(pairs, null);
-  assert('我 → ngɐ5', result[0], ["我", "ngɐ5"]);
+  assert('我 → /ngɐ5/', result[0], ["我", "/ngɐ5/"]);
 }
 
 console.log('\n=== Edge Case: Empty IPA ===');
 {
   const pairs = [["字", "/ /"], ["詞", "/ci4/"]];
   const result = extractFormattedPairs(pairs, null);
-  assert('字 → ""', result[0], ["字", ""]);
-  assert('詞 → ci4', result[1], ["詞", "ci4"]);
+  assert('字 stays raw', result[0], ["字", "/ /"]);
+  assert('詞 stays raw', result[1], ["詞", "/ci4/"]);
 }
 
 console.log('\n=== Edge Case: IPA_num with Complex Tones ===');

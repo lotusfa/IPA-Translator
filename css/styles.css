@@ -301,9 +301,89 @@ textarea {
   line-height: 1.8;
 }
 
-textarea[disabled] {
+textarea[disabled],
+textarea[readonly] {
   background: var(--color-bg-secondary);
+}
+
+textarea[disabled] {
   cursor: default;
+}
+
+textarea[readonly] {
+  cursor: text;
+}
+
+.output-detail {
+  display: none;
+  margin-top: 8px;
+  max-width: 100%;
+  color: var(--color-text);
+}
+
+.output-detail.is-open {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.output-detail-word {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.output-detail-speak,
+.output-detail-close {
+  flex: 0 0 auto;
+}
+
+.output-detail-speak {
+  font-size: 15px;
+}
+
+.output-detail-readings {
+  display: flex;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.output-detail-readings li {
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--color-text);
+  background: var(--color-btn-bg);
+  border: none;
+  border-radius: 0;
+  padding: 4px 10px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  appearance: none;
+}
+
+.output-detail-close:hover {
+  background: var(--color-btn-hover);
+}
+
+.output-detail-close {
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--color-text-muted);
+  background: none;
+  border: none;
+  padding: 4px;
+  cursor: pointer;
 }
 
 .form-group {
@@ -1396,6 +1476,15 @@ body.dark-mode .lang-modal-close:hover {
   margin: 0 2px;
 }
 
+.fullscreen-text.fullscreen-ruby .ruby-item[data-detail] {
+  cursor: pointer;
+}
+
+.fullscreen-content .output-detail {
+  flex: 0 0 auto;
+  margin: 0 16px 12px;
+}
+
 body.dark-mode .fullscreen-close:hover {
   background: rgba(255, 255, 255, 0.1);
 }
@@ -1684,6 +1773,10 @@ body.dark-mode .lang-modal-close:hover {
   display: inline-block;
 }
 
+.ruby-output .ruby-item[data-detail] {
+  cursor: pointer;
+}
+
 .ruby-output ruby {
   margin: 0 2px;
   font-size: 1em;
@@ -1703,6 +1796,29 @@ body.dark-mode .lang-modal-close:hover {
 @media (max-width: 768px) {
   .ruby-output {
     height: 180px;
+  }
+}
+
+/* Mobile only: larger invisible tap areas for small output controls and radios.
+   The drawn size and layout stay the same. */
+@media (max-width: 768px) {
+  #output-controls .btn-icon {
+    position: relative;
+  }
+
+  #output-controls .btn-icon::after {
+    content: "";
+    position: absolute;
+    top: -10px;
+    bottom: -6px;
+    left: -3px;
+    right: -3px;
+  }
+
+  .form-check-inline input[type="radio"]::before {
+    content: "";
+    position: absolute;
+    inset: -7px;
   }
 }
 

@@ -1,21 +1,19 @@
 /**
  * Test suite for Cantonese formatter functions - IPA to Various Schemes
  *
- * Run with: node --experimental-vm-modules node_modules/jest/bin/jest.js
- * Or directly with: node test/formatters.test.js
+ * Run with: node test/yue/formatters.test.js
  */
 
 // Import formatter functions from yue.format.js
 import {
   formatIPA_num,
   formatIPA_org,
-  formatJyutpingCantonese,
   formatYueJyutping,
   formatYueGuangzhou,
   formatYueAcademy,
   formatYueYale,
   formatYueLiu
-} from '../../js/yue.format.js';
+} from '../../js/format/yue.format.js';
 
 // Test results storage
 const results = {
@@ -64,77 +62,8 @@ console.log('\n=== Testing formatIPA_org ===');
 assert('formatIPA_org: no transformation', formatIPA_org('test'), 'test');
 assert('formatIPA_org: preserves IPA', formatIPA_org('/nei˥˧/'), '/nei˥˧/');
 
-// ============================================
-// Test formatJyutpingCantonese (IPA tone marks to numbers)
-// ============================================
-console.log('\n=== Testing formatJyutpingCantonese ===');
-
-assert('formatJyutpingCantonese: ˥˧ → 1', formatJyutpingCantonese('˥˧'), '1');
-assert('formatJyutpingCantonese: ˧˥ → 2', formatJyutpingCantonese('˧˥'), '2');
-assert('formatJyutpingCantonese: ˧ → 3', formatJyutpingCantonese('˧'), '3');
-assert('formatJyutpingCantonese: ˨˩ → 4', formatJyutpingCantonese('˨˩'), '4');
-assert('formatJyutpingCantonese: ˩˧ → 5', formatJyutpingCantonese('˩˧'), '5');
-assert('formatJyutpingCantonese: ˨˨ → 6', formatJyutpingCantonese('˨˨'), '6');
-
-// Entering tones
-assert('formatJyutpingCantonese: k˥ → k1', formatJyutpingCantonese('k˥'), 'k1');
-assert('formatJyutpingCantonese: k˧ → k3', formatJyutpingCantonese('k˧'), 'k3');
-assert('formatJyutpingCantonese: k˨ → k6', formatJyutpingCantonese('k˨'), 'k6');
-assert('formatJyutpingCantonese: t˥ → t1', formatJyutpingCantonese('t˥'), 't1');
-assert('formatJyutpingCantonese: p˥ → p1', formatJyutpingCantonese('p˥'), 'p1');
-
-// ============================================
-// Test formatJyutpingCantonese - 聲調對照表例字
-// ============================================
-console.log('\n=== Testing formatJyutpingCantonese - 聲調對照表例字 ===');
-
-// 陰平 53/55: 分 ˥˧/˥ → 1
-assert('formatJyutpingCantonese: 分 ˥˧ → 1', formatJyutpingCantonese('˥˧'), '1');
-
-// 陰上 35: 粉 ˧˥ → 2
-assert('formatJyutpingCantonese: 粉 ˧˥ → 2', formatJyutpingCantonese('˧˥'), '2');
-
-// 陰去 33: 訓 ˧ → 3
-assert('formatJyutpingCantonese: 訓 ˧ → 3', formatJyutpingCantonese('˧'), '3');
-
-// 陽平 21: 墳 ˨˩ → 4
-assert('formatJyutpingCantonese: 墳 ˨˩ → 4', formatJyutpingCantonese('˨˩'), '4');
-
-// 陽上 13: 憤 ˩˧ → 5
-assert('formatJyutpingCantonese: 憤 ˩˧ → 5', formatJyutpingCantonese('˩˧'), '5');
-
-// 陽去 22: 份 ˨ → 6
-assert('formatJyutpingCantonese: 份 ˨ → 6', formatJyutpingCantonese('˨'), '6');
-
-// 上陰入 5: 忽 ˥ → 7
-assert('formatJyutpingCantonese: 忽 k˥ → k1', formatJyutpingCantonese('k˥'), 'k1');
-
-// 下陰入 3: 發 ˧ → 8
-assert('formatJyutpingCantonese: 發 k˧ → k3', formatJyutpingCantonese('k˧'), 'k3');
-
-// 陽入 2: 佛 ˨ → 9
-assert('formatJyutpingCantonese: 佛 k˨ → k6', formatJyutpingCantonese('k˨'), 'k6');
-
-// 陰去 33: 訓 ˧ → 3
-assert('formatJyutpingCantonese: 訓 ˧ → 3', formatJyutpingCantonese('˧'), '3');
-
-// 陽平 21: 墳 ˨˩ → 4
-assert('formatJyutpingCantonese: 墳 ˨˩ → 4', formatJyutpingCantonese('˨˩'), '4');
-
-// 陽上 13: 憤 ˩˧ → 5
-assert('formatJyutpingCantonese: 憤 ˩˧ → 5', formatJyutpingCantonese('˩˧'), '5');
-
-// 陽去 22: 份 ˨ → 6
-assert('formatJyutpingCantonese: 份 ˨ → 6', formatJyutpingCantonese('˨'), '6');
-
-// 上陰入 5: 忽 ˥ → 7
-assert('formatJyutpingCantonese: 忽 k˥ → k1', formatJyutpingCantonese('k˥'), 'k1');
-
-// 下陰入 3: 發 ˧ → 8
-assert('formatJyutpingCantonese: 發 k˧ → k3', formatJyutpingCantonese('k˧'), 'k3');
-
-// 陽入 2: 佛 ˨ → 6
-assert('formatJyutpingCantonese: 佛 k˨ → k6', formatJyutpingCantonese('k˨'), 'k6');
+// Tone-only helper formatJyutpingCantonese was removed. Jyutping tone
+// numbers are covered by the formatYueJyutping syllable tests below.
 
 // ============================================
 // Test formatYueJyutping (IPA → 粵拼)
@@ -349,7 +278,7 @@ assert('formatYueGuangzhou: [ʊk] → /ug/', formatYueGuangzhou('/ʊk/'), '/ug/'
 assert('formatYueGuangzhou: [œː] → /ê/', formatYueGuangzhou('/œ:/'), '/ê/');
 assert('formatYueGuangzhou: [œːŋ] → /êng/', formatYueGuangzhou('/œ:ŋ/'), '/êng/');
 assert('formatYueGuangzhou: [œːk] → /êg/', formatYueGuangzhou('/œ:k/'), '/êg/');
-assert('formatYueGuangzhou: [œːt] → /êd/', formatYueGuangzhou('/œ:t/'), '/êd/');
+assert('formatYueGuangzhou: [œːt] → /-/ (no Guangzhou final; ɵt is êd)', formatYueGuangzhou('/œ:t/'), '/-/');
 assert('formatYueGuangzhou: [ɵy] → /êu/', formatYueGuangzhou('/ɵy/'), '/êu/');
 assert('formatYueGuangzhou: [ɵn] → /ên/', formatYueGuangzhou('/ɵn/'), '/ên/');
 assert('formatYueGuangzhou: [ɵt] → /êd/', formatYueGuangzhou('/ɵt/'), '/êd/');
@@ -720,5 +649,6 @@ console.log('\n========================================');
 console.log(`Test Results: ${results.passed} passed, ${results.failed} failed`);
 console.log('========================================\n');
 
-// Export for use with test runners
+if (results.failed > 0) process.exit(1);
+
 export default results;

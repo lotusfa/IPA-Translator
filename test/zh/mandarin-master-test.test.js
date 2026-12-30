@@ -17,7 +17,7 @@
 import {
   convertSyllableToPinyin,
   convertIPATextToPinyin
-} from '../../js/zh.format.js';
+} from '../../js/format/zh.format.js';
 
 const results = { passed: 0, failed: 0, tests: [] };
 
@@ -192,5 +192,7 @@ testCases.forEach(([char, ipa, expected]) => {
 console.log('\n========================================');
 console.log('Results: ' + results.passed + ' passed, ' + results.failed + ' failed');
 console.log('========================================\n');
+
+if (results.failed > 0) process.exit(1);
 
 export default results;

@@ -59,4 +59,8 @@ loadConverters().then(() => {
       { id: 'lang-btn', icon: 'lang', label: '其他語言', type: 'lang' },
     ]
   });
+}).catch((err) => {
+  console.error('Failed to load converters:', err);
+  const output = document.getElementById('IPA_tBox');
+  if (output) output.value = 'Error loading converters';
 });

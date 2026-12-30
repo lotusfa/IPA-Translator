@@ -36,14 +36,6 @@ export function formatVietnameseStandard(text) {
 }
 
 /**
- * Format Vietnamese IPA (alias for formatVietnameseStandard)
- * Maintains backward compatibility
- */
-export function formatVietnamese(text) {
-  return formatVietnameseStandard(text);
-}
-
-/**
  * Format Vietnamese output (wrapper for tone formatting)
  */
 export function formatVietnameseOutput(result) {

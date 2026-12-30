@@ -1,0 +1,13 @@
+{
+  "name": "ipa-translator",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Offline IPA Translator — static site + CLI",
+  "type": "module",
+  "bin": {
+    "ipa-translator": "./cli.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
