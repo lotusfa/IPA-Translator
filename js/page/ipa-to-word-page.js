@@ -32,6 +32,7 @@ export function initIPAToWordPage(options) {
   const listEl = document.getElementById(listId);
   const noteEl = document.getElementById(noteId);
   const numberSelectEl = document.getElementById(numberSelectId);
+  const numberSelectDelayEl = document.getElementById('number_select_delay');
   const checks = [...document.querySelectorAll(formatSelector)];
 
   const index = createIPAToWordIndex({ formatMapping, accentMap, ipaFormatIds });
@@ -86,7 +87,6 @@ export function initIPAToWordPage(options) {
 
   function renderNote() {
     const bits = [];
-    if (current.loose) bits.push(labels.loose);
     if (current.rest) bits.push(labels.partial.replace('{query}', current.query).replace('{rest}', current.rest));
     noteEl.textContent = bits.join(' · ');
   }
@@ -162,11 +162,10 @@ export function initIPAToWordPage(options) {
 
   // Checked: digits select a candidate and are not typed. Unchecked: digits stay tones.
   // Consecutive digits are buffered so 30 selects candidate 30, not 3 then 0.
-  const NUMBER_SELECT_DELAY = 500;
+  const DEFAULT_NUMBER_SELECT_DELAY = 100;
   let digitBuffer = '';
   let digitTimer = null;
-  let keydownDigit = '';
-  let keydownDigitAt = 0;
+  let unmatchedDigit = null;
   let lastSeenInput = inputEl.value;
 
   function clearDigitBuffer() {
@@ -186,10 +185,28 @@ export function initIPAToWordPage(options) {
     choose(n - 1);
   }
 
+  function numberSelectDelay() {
+    const value = numberSelectDelayEl ? numberSelectDelayEl.value.trim() : '';
+    const ms = Number(value);
+    if (!value || !Number.isFinite(ms) || ms < 0 || ms > 2147483647) return DEFAULT_NUMBER_SELECT_DELAY;
+    return ms;
+  }
+
   function queueDigit(digit) {
     digitBuffer += digit;
     if (digitTimer) clearTimeout(digitTimer);
-    digitTimer = setTimeout(commitDigitBuffer, NUMBER_SELECT_DELAY);
+    digitTimer = setTimeout(commitDigitBuffer, numberSelectDelay());
+  }
+
+  // One key press can fire both keydown and beforeinput, in either order.
+  function handleDigitEvent(type, digit) {
+    const now = performance.now();
+    if (unmatchedDigit && unmatchedDigit.type !== type && unmatchedDigit.digit === digit && now - unmatchedDigit.at < 1000) {
+      unmatchedDigit = null;
+      return;
+    }
+    unmatchedDigit = { type, digit, at: now };
+    queueDigit(digit);
   }
 
   function selectByDigit(e) {
@@ -218,11 +235,10 @@ export function initIPAToWordPage(options) {
     }
     if (numberSelectEl.checked && !e.metaKey && !e.ctrlKey && !e.altKey && !e.isComposing && /^[0-9]$/.test(e.key)) {
       e.preventDefault();
-      keydownDigit = e.key;
-      keydownDigitAt = performance.now();
-      queueDigit(e.key);
+      handleDigitEvent('keydown', e.key);
       return;
     }
+    unmatchedDigit = null;
     if (digitBuffer && e.key !== 'Shift' && e.key !== 'Meta' && e.key !== 'Control' && e.key !== 'Alt') {
       clearDigitBuffer();
     }
@@ -233,9 +249,7 @@ export function initIPAToWordPage(options) {
     if (!numberSelectEl.checked || e.isComposing) return;
     if (e.inputType !== 'insertText' || !e.data || !/^[0-9]+$/.test(e.data)) return;
     e.preventDefault();
-    const alreadyQueued = keydownDigit === e.data && performance.now() - keydownDigitAt < 1000;
-    keydownDigit = '';
-    if (!alreadyQueued) queueDigit(e.data);
+    handleDigitEvent('beforeinput', e.data);
   });
 
   inputEl.addEventListener('input', () => {
@@ -289,4 +303,30 @@ export function initIPAToWordPage(options) {
   // Keep the reverse output editable so chosen text can be deleted.
   outputEl.readOnly = false;
   outputEl.disabled = false;
+
+  // Land in the input so typing can start without clicking.
+  inputEl.focus();
+
+  // Tab into the input or the output should put the caret at the end, so deleting starts from the end.
+  // A mouse click should keep the caret where the user clicked.
+  let caretToEndOnFocus = false;
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') caretToEndOnFocus = true;
+  }, true);
+  document.addEventListener('pointerdown', () => {
+    caretToEndOnFocus = false;
+  }, true);
+  function moveCaretToEndOnTab(el) {
+    el.addEventListener('focus', () => {
+      if (!caretToEndOnFocus) return;
+      caretToEndOnFocus = false;
+      const end = el.value.length;
+      el.setSelectionRange(end, end);
+      requestAnimationFrame(() => {
+        if (document.activeElement === el) el.setSelectionRange(el.value.length, el.value.length);
+      });
+    });
+  }
+  moveCaretToEndOnTab(inputEl);
+  moveCaretToEndOnTab(outputEl);
 }

@@ -37,12 +37,11 @@ initIPAToWordPage({
     Yale: '耶魯',
     Liu: '劉錫祥'
   },
-  accentMap: { 'ê': 'e' },
+  accentMap: { 'ê': 'e', 'é': 'e', 'ü': 'u' },
   labels: {
     loading: '載入字典…',
     noneChecked: '請至少剔選一種格式。',
     none: '搵唔到對應嘅字。',
-    loose: '冇聲調，列出所有聲調',
     partial: '先配對「{query}」，餘下：{rest}',
     detail: '詳情',
     detailSep: '：'

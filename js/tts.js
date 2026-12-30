@@ -207,12 +207,18 @@ export function initDetailSpeakButton(btn, { getText, getLanguage = null, langua
     isPlaying = true;
     setIcon(true);
 
-    speak(text, currentLang, {
-      onEnd: () => {
-        isPlaying = false;
-        setIcon(false);
-      }
-    });
+    (async () => {
+      let lang = currentLang;
+      const voice = await selectBestVoice(lang);
+      // Same fallback as the button visibility: installed Cantonese voice is yue-HK.
+      if (!voice && lang && String(lang).toLowerCase() === 'zh-hk') lang = 'yue-HK';
+      speak(text, lang, {
+        onEnd: () => {
+          isPlaying = false;
+          setIcon(false);
+        }
+      });
+    })();
   });
 }
 

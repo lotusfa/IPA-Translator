@@ -1791,6 +1791,12 @@ body.dark-mode .lang-modal-close:hover {
   appearance: none;
 }
 
+.ipa-to-word-box .output-detail-readings li .num {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 768px) {
   .ipa-to-word-box {
     height: 320px;
@@ -1873,5 +1879,32 @@ body.dark-mode .lang-modal-close:hover {
   border: none;
   padding: 4px;
   cursor: pointer;
+}
+
+/* Delay beside 用數字選擇: underline instead of a boxed field. */
+#number_select_delay {
+  width: 3.2em;
+  margin: 0 5px;
+  padding: 0 2px 1px;
+  font: inherit;
+  color: var(--color-text);
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--color-text);
+  border-radius: 0;
+  text-align: center;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+#number_select_delay::-webkit-inner-spin-button,
+#number_select_delay::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+#number_select_delay:focus {
+  outline: none;
+  border-bottom-color: var(--color-text);
 }
 

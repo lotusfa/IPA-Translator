@@ -16,6 +16,9 @@ export function createIPAToWordIndex(options) {
 
   const exactIndex = {};
   const looseIndex = {};
+  // IPA keys with the length colon removed. Used only when the normal lookup finds nothing.
+  const exactNoColon = {};
+  const looseNoColon = {};
   const charUse = new Map();
 
   function normalizeKey(text) {
@@ -47,11 +50,12 @@ export function createIPAToWordIndex(options) {
   }
 
   function ipaKeyboardVariant(key) {
-    return key.replace(/kwʰ/g, 'kʷʰ').replace(/kw/g, 'kʷ');
+    return key.replace(/kʷ/g, 'kw');
   }
 
   function normalizeInput(raw) {
     let text = String(raw).normalize('NFC');
+    text = text.replace(/\uFF0F/g, '/');
     text = text.replace(/\/+/g, ' ');
     text = text.replace(/[()（）\[\]【】,，、;；|]/g, ' ');
     return normalizeKey(text);
@@ -71,6 +75,8 @@ export function createIPAToWordIndex(options) {
     for (const id of Object.keys(formatMapping)) {
       exactIndex[id] = new Map();
       looseIndex[id] = new Map();
+      exactNoColon[id] = new Map();
+      looseNoColon[id] = new Map();
     }
     Object.entries(lookup).forEach(([word, ipa], order) => {
       if (typeof ipa !== 'string') return;
@@ -84,6 +90,11 @@ export function createIPAToWordIndex(options) {
           const key = normalizeKey(part.replace(/^\s*\/|\/\s*$/g, ''));
           addTo(exactIndex, id, matchingKey(key), word, order, key);
           addTo(looseIndex, id, matchingKey(stripTones(key)), word, order, key);
+          if (IPA_FORMATS.has(id) && key.includes(':')) {
+            const bare = key.replace(/:/g, '');
+            addTo(exactNoColon, id, matchingKey(bare), word, order, key);
+            addTo(looseNoColon, id, matchingKey(stripTones(bare)), word, order, key);
+          }
         }
       }
     });
@@ -95,7 +106,7 @@ export function createIPAToWordIndex(options) {
     return total;
   }
 
-  function collect(query, formats, loose) {
+  function collect(query, formats, loose, ignoreColon = false) {
     const found = new Map();
     for (const id of formats) {
       const keys = [query];
@@ -103,7 +114,10 @@ export function createIPAToWordIndex(options) {
         const variant = ipaKeyboardVariant(query);
         if (variant !== query) keys.push(variant);
       }
-      const map = loose ? looseIndex[id] : exactIndex[id];
+      const map = ignoreColon
+        ? (loose ? looseNoColon[id] : exactNoColon[id])
+        : (loose ? looseIndex[id] : exactIndex[id]);
+      if (!map) continue;
       for (const key of keys) {
         const list = map.get(matchingKey(loose ? stripTones(key) : key));
         if (!list) continue;
@@ -132,6 +146,16 @@ export function createIPAToWordIndex(options) {
     if (!hasTone(query)) {
       const loose = collect(query, formats, true);
       if (loose.length) return { words: loose, loose: true };
+    }
+    // Missing length colon, e.g. hœŋ for hœ:ŋ. Only if nothing else matched,
+    // and only when the query itself has no colon.
+    if (!query.includes(':')) {
+      const exactBare = collect(query, formats, false, true);
+      if (exactBare.length) return { words: exactBare, loose: false };
+      if (!hasTone(query)) {
+        const looseBare = collect(query, formats, true, true);
+        if (looseBare.length) return { words: looseBare, loose: true };
+      }
     }
     return { words: [], loose: false };
   }
